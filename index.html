@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=1920, height=1080">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Xuper TV</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -283,6 +283,19 @@
   </div>
 
 </div>
+<script>
+(function () {
+  function fitApp() {
+    var app = document.getElementById("app");
+    if (!app) return;
+    var scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    app.style.transform = "scale(" + scale + ")";
+  }
+  window.addEventListener("resize", fitApp);
+  window.addEventListener("orientationchange", fitApp);
+  fitApp();
+})();
+</script>
 <!-- webOS TV bridge for Luna service communication -->
 <script src="js/webOSTV.js"></script>
 <script src="js/tizen-compat.js"></script>
