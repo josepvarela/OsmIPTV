@@ -79,7 +79,7 @@ module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ returnValue: false, errorText: "Método no permitido" });
-  const action = String(req.query.action || "");
+  const action = String(req.query.method || req.query.action || "");
   if (action === "resolveLive") {
     const streamUrl = String(req.query.streamUrl || "");
     if (!/^https?:\/\//i.test(streamUrl)) return res.status(400).json({ returnValue: false, errorText: "URL de reproducción no válida" });
