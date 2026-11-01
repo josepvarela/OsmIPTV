@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: osmtv-backend
+    runtime: node
+    plan: free
+    region: ohio
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: XUPER_API_TOKEN
+        generateValue: true
+      - key: XUPER_PROXY_PATH
+        value: "1"
+      - key: XUPER_DISABLE_RELAY
+        value: "1"
+      - key: XUPER_PUBLIC_BASE_URL
+        sync: false
