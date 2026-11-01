@@ -80,6 +80,30 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ returnValue: false, errorText: "Método no permitido" });
   const action = String(req.query.method || req.query.action || "");
+  const backendActions = new Set(["home", "search", "detail", "resolve", "resolveSmooth", "mediaInfo", "liveChannels", "liveCategories", "prewarm", "ping", "keepAlive", "heartbeat", "abortMedia"]);
+  if (backendActions.has(action) || (action === "resolveLive" && req.query.channelCode)) {
+    const base = String(process.env.XUPER_BACKEND_URL || "").replace(/\\/$/, "");
+    const token = String(process.env.XUPER_BACKEND_TOKEN || "");
+    if (!base || !token) return res.status(503).json({ returnValue: false, errorText: "Backend OsmTV no configurado en Vercel" });
+    try {
+      const target = new URL("/" + encodeURIComponent(action), base);
+      for (const [key, value] of Object.entries(req.query || {})) {
+        if (key !== "method" && key !== "action" && value != null) target.searchParams.set(key, String(value));
+      }
+      const upstream = await fetch(target, {
+        method: "GET",
+        headers: { "X-Xuper-Token": token, "Accept": "application/json" },
+        signal: AbortSignal.timeout(25000),
+        redirect: "manual"
+      });
+      const payload = await upstream.text();
+      res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(upstream.status).send(payload);
+    } catch (error) {
+      return res.status(502).json({ returnValue: false, errorText: "No se pudo conectar con el backend OsmTV", detail: error.message });
+    }
+  }
   if (action === "resolveLive") {
     const streamUrl = String(req.query.streamUrl || "");
     if (!/^https?:\/\//i.test(streamUrl)) return res.status(400).json({ returnValue: false, errorText: "URL de reproducción no válida" });
