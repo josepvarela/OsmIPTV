@@ -1,26 +1,50 @@
-# OsmTV
+# Xuper TV para Samsung (Tizen)
 
-App web propia de streaming en español: películas y series (catálogo con sinopsis y tráiler), TV en vivo y reproductor con selector de audio y subtítulos que prioriza el español latino.
+Port para TV Samsung de la versión modificada de Xuper TV (`com.notyitan.tv`).
 
-## De dónde sale el contenido
+## Cómo funciona
 
-| Sección | API | Qué trae |
-|---|---|---|
-| Películas y series | [TMDB](https://www.themoviedb.org/) (`api/catalog.js`) | Carteles, sinopsis en español (es-MX), tráiler |
-| TV en vivo | [iptv-org](https://github.com/iptv-org/api) (`api/live.js`) | Canales de Latinoamérica y España con streams https abiertos |
-| Mi biblioteca (opcional) | Tu lista M3U | Para ver completos los títulos del catálogo; se enlazan por título |
+Las TV Samsung no pueden ejecutar el servicio Node que en LG corre dentro de la TV. Por eso se divide en dos:
 
-## Publicar
+```
+TV Samsung (app Tizen, HTML/JS)  ──HTTP──▶  PC / Raspberry Pi (server/)  ──▶  portal
+```
 
-1. Crea la clave gratis en TMDB (Ajustes → API) y copia el token o la clave.
-2. Sube estos archivos a un repositorio de GitHub.
-3. En Vercel: **Add New → Project**, elige el repositorio. En **Environment Variables** agrega `TMDB_API_KEY` con tu clave. Pulsa **Deploy**.
+- `server/`: el servicio original (`magis.js`, `proxy.js`, relay `ffmpeg`) con un sustituto de `webos-service` que lo expone por HTTP. Solo cambian 3 líneas en `proxy.js` y `ffmpeg-relay.js` (IP pública y `ffmpeg` del sistema).
+- `tizen/`: la interfaz de webOS más `config.xml`, y un archivo (`js/tizen-compat.js`) que traduce el botón Atrás de Samsung.
 
-Sin `TMDB_API_KEY` la TV en vivo funciona igual, pero películas y series no cargan.
+## 1. Servidor (PC con Linux, en la misma red que la TV)
 
-## Notas
+```bash
+sudo apt install nodejs ffmpeg
+./iniciar-servidor.sh            # detecta la IP sola, o: ./iniciar-servidor.sh 192.168.1.95
+curl http://IP_DEL_PC:8910/ping  # debe responder returnValue:true
+```
 
-- El selector de audio y subtítulos funciona con streams HLS (.m3u8) que traigan varias pistas. Si hay pista en español latino (`es-419`, `lat`, `latino`, `mx`), se activa sola.
-- Los enlaces deben ser https; los http los bloquea el navegador.
-- Para cambiar los países de la TV en vivo edita `PAISES` en `api/live.js` o usa `/api/live?paises=MX,CO`.
-- Datos de películas y series de TMDB; esta app no está avalada ni certificada por TMDB.
+Tiene que quedar encendido mientras uses la app. Puertos: 8910 (API), 8787 (relay) y uno dinámico del proxy; si hay firewall, ábrelos.
+
+## 2. App en la TV
+
+1. `./configurar.sh IP_DEL_PC` (escribe la dirección del servidor en `tizen/config/api.js`).
+2. En la TV: Apps → pulsa `12345` en el mando → **Developer mode: On** e introduce la IP de tu PC. Reinicia la TV.
+3. Instala [Tizen Studio](https://developer.tizen.org/development/tizen-studio/download) con *TV Extensions*, y crea un certificado Samsung (Certificate Manager).
+4. Abre `tizen/` como proyecto Web (o `tizen package -t wgt -- tizen/`), conecta la TV (`sdb connect IP_DE_LA_TV`) y ejecuta *Run As → Tizen Web Application*.
+
+## Instalar desde Windows
+
+1. Instala Node.js y ffmpeg: `winget install OpenJS.NodeJS.LTS` y `winget install Gyan.FFmpeg`.
+2. Descarga este repo (Code → Download ZIP) y extráelo.
+3. Doble clic en **`INICIAR-SERVIDOR.bat`** y deja la ventana abierta. Si el Firewall pregunta, permite el acceso. Si detecta mal la IP, ábrelo desde una terminal: `INICIAR-SERVIDOR.bat 192.168.1.95`.
+4. Doble clic en **`CONFIGURAR.bat`** e indica la IP del PC.
+5. Abre la carpeta `tizen/` en Tizen Studio (versión Windows) e instálala en la TV, como en los pasos de arriba.
+
+> Los `.bat` y la compatibilidad con Windows **no están probados en un Windows real**.
+
+## Modo TV antigua (H.264)
+
+Para TV LG webOS 1 a 3 (ver `XuperTV-webOS-Legacy`), que no reproducen H.265: `./iniciar-servidor.sh --tv-antigua` (Linux) o `INICIAR-SERVIDOR-TV-ANTIGUA.bat` (Windows). El servidor convierte todo el video a H.264 + AAC (máx. 1080p) con `ffmpeg`, así que usa bastante CPU. Variables: `XUPER_TRANSCODE=1` y `XUPER_FORCE_RELAY=1`.
+
+## Estado
+
+- Servidor: probado en Linux (`ping`, sesión y categorías de canales responden).
+- App Tizen: **sin probar en una TV Samsung**. Puede necesitar ajustes en el reproductor de video y en el foco del mando.
