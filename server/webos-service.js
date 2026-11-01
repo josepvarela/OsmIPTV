@@ -30,11 +30,12 @@ Service.listen = function (port, host, ready) {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return res.end(JSON.stringify({ ok: true, service: "osmtv-backend" }));
     }
-    if (process.env.NODE_ENV === "production" && !process.env.XUPER_API_TOKEN) {
+    var isMediaAsset = /^\\/media\\/[a-f0-9]{24}(?:\\/|$)/.test(u.pathname) || /^\\/sub\\/[a-f0-9]{24}\\.srt$/.test(u.pathname);
+    if (!isMediaAsset && process.env.NODE_ENV === "production" && !process.env.XUPER_API_TOKEN) {
       res.writeHead(503, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ returnValue: false, errorText: "Backend no configurado: falta XUPER_API_TOKEN" }));
     }
-    if (process.env.XUPER_API_TOKEN) {
+    if (!isMediaAsset && process.env.XUPER_API_TOKEN) {
       var supplied = String(req.headers["x-xuper-token"] || "");
       var expected = Buffer.from(process.env.XUPER_API_TOKEN);
       var actual = Buffer.from(supplied);
