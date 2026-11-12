@@ -611,6 +611,9 @@ class PlayerService {
           });
         });
 
+        const onHlsError = (event: any, data: any) => {
+          const httpCode = data.response && data.response.code ? Number(data.response.code) : 0;
+          const status = httpCode ? ` ${httpCode}` : '';
           // What the server sent instead of a playlist (an ISP block page, a portal error): links removed
           let body = '';
           if (/Parsing|Load/i.test(String(data.details || ''))) {
