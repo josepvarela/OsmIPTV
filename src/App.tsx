@@ -952,7 +952,6 @@ export const App: React.FC = () => {
         />
       )}
 
-}
 
       {/* Fullscreen Cinema Player (VOD & Trailers) */}
       {activeVodPlayer && (
