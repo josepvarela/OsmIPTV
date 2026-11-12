@@ -18,7 +18,7 @@ function adultLabel(value: string): boolean {
 }
 
 /** Parse standard extended M3U playlists into direct HTTP(S) channel URLs. */
-export function parseM3u(text: string): LiveChannel[] {
+export function parseM3u(text: string, idPrefix = 'iptv'): LiveChannel[] {
   if (typeof text !== 'string' || text.length > MAX_PLAYLIST_CHARS) throw new Error('La lista supera el tamaño máximo de 4 MB.');
   const source = text.replace(/^\uFEFF/, '');
   if (!/^\s*#EXTM3U\b/i.test(source)) throw new Error('El archivo no parece una lista M3U válida (#EXTM3U).');
@@ -56,7 +56,7 @@ export function parseM3u(text: string): LiveChannel[] {
     const geo = /\[geo-blocked\]/i.test(rawName);
     const name = rawName.replace(/\s*\(\d{3,4}[pi]\)/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim() || 'Canal';
     const groups = ((meta && meta.group) || '').split(';').map(g => GROUP_LABELS[g.trim().toLowerCase()] || g.trim()).filter(Boolean);
-    const id = `iptv:${(meta && meta.tvgId) || url}`;
+    const id = `${idPrefix}:${(meta && meta.tvgId) || url}`;
     out.push({
       id, code: id, name, url, logo: (meta && meta.logo) || '',
       now: [groups.join(' · ') || 'Lista personal', geo ? 'Puede estar bloqueado en tu región' : ''].filter(Boolean).join(' · '),
