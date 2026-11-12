@@ -45,8 +45,6 @@ import { handleHeaderKeys } from './app/keys/headerKeys';
 import { handleLiveTvKeys } from './app/keys/liveTvKeys';
 import { handleVodTabsKeys } from './app/keys/vodTabsKeys';
 import { getTrackOffset, setTrackOffset } from './utils/scrollHelper';
-import { updateService } from './services/updateService';
-import { UpdateReady } from './components/common/UpdateReady';
 import { pk } from './lib/localProfiles';
 import { ProfileMenu, type ProfileMenuAction } from './components/layout/ProfileMenu';
 import { ProfilePickerScreen } from './screens/ProfilePickerScreen';
@@ -57,8 +55,8 @@ const HERO_IDLE_MS = 2 * 60 * 1000;
 export const App: React.FC = () => {
   // Read initial tab from URL if present (useful for deep-links & testing)
   const initialTabParam = (new URLSearchParams(window.location.search).get('tab') as TabId) || 'destacados';
-  const initialTabs = getTabs(false, tabPrefs.hidden());
-  const validInitialTab = initialTabs.some(t => t.id === initialTabParam) ? initialTabParam : 'destacados';
+  const initialTabs = getTabs(false, []);
+  const validInitialTab = initialTabs.some(t => t.id === initialTabParam) ? initialTabParam : 'tv';
   const initialTabIdx = initialTabs.findIndex(t => t.id === validInitialTab);
 
   // Navigation / Focus State
@@ -178,25 +176,6 @@ export const App: React.FC = () => {
       }
     }, 5 * 60 * 1000);
   }, []);
-
-  // ---------- A downloaded update (services/updateService.ts): a TV app is rarely started from scratch, so it is not
-  // left for the next launch. Restarting = reloading the page (public/js/boot.js starts the new version).
-  const [, setUpdateTick] = useState(0);
-  useEffect(() => updateService.subscribe(() => setUpdateTick(t => t + 1)), []);
-  const isPlaying = !!activeVodPlayer || isFullscreenLive;
-  const playingRef = useRef(isPlaying);
-  playingRef.current = isPlaying;
-  // Back from another app or with the screen on again: apply it right away, unless a video is playing
-  useEffect(() => {
-    const onVisible = () => {
-      if (!document.hidden && !playingRef.current && updateService.status().downloaded) window.location.reload();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
-  // Or ask for it: a blocking "Reiniciar ahora", never over a video (it waits for the video to end)
-  const readyVersion = updateService.status().downloaded;
-  const showUpdateReady = !!readyVersion && !isPlaying;
 
   useEffect(() => {
     resetScreensaverTimer();
@@ -350,17 +329,6 @@ export const App: React.FC = () => {
 
   // Splash (index.html): a real loading screen, see lib/splash.ts
   useEffect(() => { startSplash(); }, []);
-  // Refresh the saved live catalog for the next start: once the first screen is idle, and when a
-  // TV left on brings the app back to the front
-  useEffect(() => {
-    const t = setTimeout(() => catalogService.refreshLiveInBackground(), 15000);
-    const onVisible = () => { if (!document.hidden) catalogService.refreshLiveInBackground(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
   const splashImagesRef = useRef(false);
   useEffect(() => {
     if (splashImagesRef.current || !(featuredItems.length || movieItems.length || seriesItems.length)) return;
@@ -984,9 +952,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {showUpdateReady && (
-        <UpdateReady version={readyVersion} onRestart={() => window.location.reload()} />
-      )}
+}
 
       {/* Fullscreen Cinema Player (VOD & Trailers) */}
       {activeVodPlayer && (
