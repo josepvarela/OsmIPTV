@@ -15,7 +15,9 @@ function isPublicAddress(address: string): boolean {
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && (b === 0 || b === 168)) ||
-      (a === 198 && (b === 18 || b === 19)));
+      (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+      (a === 203 && b === 0) ||
+      (a === 192 && b === 88));
   }
   if (isIP(address) === 6) {
     const ip = address.toLowerCase();
@@ -83,6 +85,7 @@ export default async function handler(req: any, res: any) {
 
   const auth = requestUrl.searchParams.get('auth') || '';
   const license = requestUrl.searchParams.get('license') || '';
+  const credentialHost = (await validateTarget(rawTarget)).hostname.toLowerCase();
   if (auth.length > 4096 || license.length > 4096) return sendError(res, 400, 'Invalid stream credentials');
 
   const controller = new AbortController();
@@ -100,8 +103,10 @@ export default async function handler(req: any, res: any) {
       const headers: Record<string, string> = {};
       if (req.headers.range) headers.Range = String(req.headers.range);
       // These content credentials are forwarded only to an explicitly allowlisted host.
-      if (auth) headers['Content-Auth'] = auth;
-      if (license) headers['Content-License'] = license;
+      if (target.hostname.toLowerCase() === credentialHost) {
+        if (auth) headers['Content-Auth'] = auth;
+        if (license) headers['Content-License'] = license;
+      }
 
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
