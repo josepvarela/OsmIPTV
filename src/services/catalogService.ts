@@ -8,14 +8,14 @@ import { collectPosterAlternates } from '../lib/searchArtwork.ts';
 declare global {
   interface Window {
     MagisClient?: any;
-    __xuperCatalogCache?: any;
+    __osmtvCatalogCache?: any;
     XUPERTV_PORTAL?: {
       generatedAt?: string;
       source?: string;
       roots?: Record<string, any>;
       items: any[];
     };
-    XUPERTV_CATALOG?: {
+    OSMTV_CATALOG?: {
       source?: string;
       items: any[];
     };
@@ -290,9 +290,9 @@ class CatalogService {
 
     // OsmTV is a standalone IPTV player: only bundled local demo data is read here.
     // Live channels come exclusively from the user's imported/enabled M3U playlists.
-    if (typeof window !== 'undefined' && window.XUPERTV_CATALOG &&
-        Array.isArray(window.XUPERTV_CATALOG.items) && window.XUPERTV_CATALOG.items.length > 0) {
-      const localItems = window.XUPERTV_CATALOG.items.map((it: any, idx: number) => normalizeItem(it, idx));
+    if (typeof window !== 'undefined' && window.OSMTV_CATALOG &&
+        Array.isArray(window.OSMTV_CATALOG.items) && window.OSMTV_CATALOG.items.length > 0) {
+      const localItems = window.OSMTV_CATALOG.items.map((it: any, idx: number) => normalizeItem(it, idx));
       return this.categorize(localItems);
     }
     return this.getDemoCatalog();
