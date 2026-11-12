@@ -14,8 +14,8 @@ export interface IptvList {
 const BASE = 'https://iptv-org.github.io/iptv/';
 export const IPTV_LISTS: IptvList[] = [
   { id: 'co', name: 'Colombia', url: `${BASE}countries/co.m3u` },
-  { id: 'mx', name: 'México', url: `${BASE}countries/mx.m3u`, defaultOn: true },
-  { id: 'es', name: 'España', url: `${BASE}countries/es.m3u`, defaultOn: true },
+  { id: 'mx', name: 'México', url: `${BASE}countries/mx.m3u` },
+  { id: 'es', name: 'España', url: `${BASE}countries/es.m3u` },
   { id: 'ar', name: 'Argentina', url: `${BASE}countries/ar.m3u` },
   { id: 'cl', name: 'Chile', url: `${BASE}countries/cl.m3u` },
   { id: 'pe', name: 'Perú', url: `${BASE}countries/pe.m3u` },
