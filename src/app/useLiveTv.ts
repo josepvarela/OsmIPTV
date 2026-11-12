@@ -13,8 +13,8 @@ export function useLiveTv() {
   const [liveTvFocus, setLiveTvFocus] = useState<LiveTvFocus>(() => {
     try {
       const savedIdx = localStorage.getItem(pk('xuper_last_live_cat_idx'));
-      const parsedIdx = savedIdx !== null ? parseInt(savedIdx, 10) : 4;
-      const initialIdx = isNaN(parsedIdx) ? 4 : parsedIdx;
+      const parsedIdx = savedIdx !== null ? parseInt(savedIdx, 10) : 0;
+      const initialIdx = isNaN(parsedIdx) ? 0 : parsedIdx;
       return {
         area: 'channels',
         catIndex: initialIdx,
@@ -25,8 +25,8 @@ export function useLiveTv() {
     } catch {
       return {
         area: 'channels',
-        catIndex: 4,
-        selectedCatIndex: 4,
+        catIndex: 0,
+        selectedCatIndex: 0,
         channelIndex: 0,
         btnIndex: 0
       };
