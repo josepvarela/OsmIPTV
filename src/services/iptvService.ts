@@ -197,16 +197,18 @@ class IptvService {
     let parsed: URL;
     try { parsed = new URL(String(url || '').trim()); } catch { throw new Error('Introduce una URL válida.'); }
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('Solo se permiten URLs HTTP o HTTPS.');
+    const fallbackName = (parsed.pathname.split('/').pop() || 'Lista M3U').replace(/\.m3u8?$/i, '') || 'Lista M3U';
+    const listName = String(name || '').trim() || fallbackName;
     const text = await download(parsed.href);
     try {
-      const list = await this.importText(name, text);
+      const list = await this.importText(listName, text);
       const custom = this.customLists().map(x => x.id === list.id ? { ...x, url: parsed.href } : x);
       try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch (e) {}
       return { ...list, url: parsed.href };
     } catch (error) {
       // A single HLS .m3u8 media manifest is also a valid one-channel source.
       if (!/\.m3u8?(?:$|[?#])/i.test(parsed.href) || !/#EXT-X-/i.test(text)) throw error;
-      const cleanName = String(name || '').trim().slice(0, 48) || decodeURIComponent(parsed.pathname.split('/').pop() || 'Canal HLS');
+      const cleanName = listName.slice(0, 48) || 'Canal HLS';
       const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
       const list: IptvList = { id, name: cleanName, url: parsed.href, custom: true };
       const channel: LiveChannel = {
