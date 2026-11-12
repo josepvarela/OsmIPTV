@@ -68,10 +68,10 @@ export function addCssFallbacks(css: string): string {
 
 /**
  * Moves the external scripts out of <head>: public/js/osmtv-loader.js, at the end of <body>, loads them one after another
- * (or the newer code of a downloaded update, see that file), so the splash screen shows at once instead of a black
+ * (or the newer code of a script loading, see that file), so the splash screen shows at once instead of a black
  * screen while ~1.3 MB of scripts (portal data, hls, crypto) are parsed. Each script advances the splash bar up to
  * 30% (the app fills the rest, see src/lib/splash.ts). The package's script and style lists and its version are
- * handed to boot.js as globals. webapis.js stays in <head>: it is tiny and the Tizen runtime resolves its $WEBAPIS path.
+ * handed to osmtv-loader.js as globals. webapis.js stays in <head>: it is tiny and the Tizen runtime resolves its $WEBAPIS path.
  */
 export function deferHeavyScripts(html: string, appVersion: string): string {
   const local = (src: string) => src.replace(/^\.\//, '');
