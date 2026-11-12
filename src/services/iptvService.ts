@@ -205,7 +205,7 @@ class IptvService {
       return { ...list, url: parsed.href };
     } catch (error) {
       // A single HLS .m3u8 media manifest is also a valid one-channel source.
-      if (!/\\.m3u8?(?:$|[?#])/i.test(parsed.href) || !/#EXT-X-/i.test(text)) throw error;
+      if (!/\.m3u8?(?:$|[?#])/i.test(parsed.href) || !/#EXT-X-/i.test(text)) throw error;
       const cleanName = String(name || '').trim().slice(0, 48) || decodeURIComponent(parsed.pathname.split('/').pop() || 'Canal HLS');
       const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
       const list: IptvList = { id, name: cleanName, url: parsed.href, custom: true };
