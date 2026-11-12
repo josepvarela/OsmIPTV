@@ -17,7 +17,358 @@ import { pk } from '../lib/localProfiles';
 
 declare global {
   interface Window {
-    MagisClient?: any;
+    XuperAVPlay?: any;
+    webapis?: any;
+  }
+}
+
+export const DEFAULT_LIVE_CATEGORIES: LiveCategory[] = [
+  { id: 'favs', name: 'Favoritos', isFav: true }
+];
+
+export interface LiveTvFocus {
+  area: 'cats' | 'channels' | 'preview_btns';
+  catIndex: number;
+  selectedCatIndex?: number;
+  channelIndex: number;
+  btnIndex: number; // 0 = Fullscreen (inside the preview), 1 = Favorite (below the preview)
+}
+
+interface LiveTvViewProps {
+  focus: LiveTvFocus;
+  isActiveTab?: boolean;
+  isFocusActive?: boolean;
+  isFullscreen: boolean;
+  tunedChannel: LiveChannel | null;
+  favMap: Record<string, boolean>;
+  showOsd?: boolean;
+  showChannelsDrawer?: boolean;
+  drawerFocusIndex?: number;
+  drawerArea?: 'cats' | 'channels' | 'search' | 'searchbtn';
+  drawerQuery?: string;
+  drawerKb?: KbState;
+  onDrawerResults?: (channels: LiveChannel[]) => void;
+  drawerCatIndex?: number;
+  fullscreenFocusBtn?: 'none' | 'channels' | 'fav' | 'screen';
+  /** "Pantalla negra": black layer over the fullscreen picture, the sound goes on */
+  screenOff?: boolean;
+  onScreenOff?: () => void;
+  onTuneChannel: (channel: LiveChannel) => void;
+  onEnterFullscreen: (channel: LiveChannel) => void;
+  onExitFullscreen: () => void;
+  onToggleFavorite: (channel: LiveChannel) => void;
+  onToggleChannelsDrawer: () => void;
+  onToggleOsd: () => void;
+  onChannelsLoaded?: (channels: LiveChannel[]) => void;
+  onCategoriesLoaded?: (categories: LiveCategory[]) => void;
+  onSelectCategory?: (catIndex: number) => void;
+  onOpenDrawerSearch?: () => void;
+  numericBuffer?: string;
+  catchupChannel?: LiveChannel | null;
+  setCatchupChannel?: (ch: LiveChannel | null) => void;
+}
+
+// Global in-memory cache for ultra-fast instant category switching
+const categoryChannelsCache = new Map<string, LiveChannel[]>();
+
+// True only for real schedules like "20:00 - 21:30"; labels such as "EN VIVO" are not times.
+const hasClockTime = (t?: string): boolean => !!t && /\d/.test(t);
+
+
+// Hides channels that belong to a PIN-locked category (so they cannot leak through
+// "Favoritos" or aggregate categories such as "Todos los canales").
+function filterLockedChannels(list: LiveChannel[], cats: LiveCategory[], activeId: string): LiveChannel[] {
+  const lockedCats = cats.filter(c => !c.isFav && String(c.id) !== activeId && parentalService.isAdultCategory(c.name));
+  if (lockedCats.length === 0) return list;
+  const blocked = new Set<string>();
+  lockedCats.forEach(c => {
+    (categoryChannelsCache.get(String(c.id)) || []).forEach(ch => {
+      blocked.add(String(ch.id));
+      if (ch.code) blocked.add(String(ch.code));
+    });
+  });
+  if (blocked.size === 0) return list;
+  return list.filter(ch => !blocked.has(String(ch.id)) && !(ch.code && blocked.has(String(ch.code))));
+}
+const globalChannelMasterCache: Record<string, LiveChannel> = {};
+
+/** Categories plus one per enabled free IPTV list, at the end (existing indexes do not move) */
+function withIptvCategories(cats: LiveCategory[]): LiveCategory[] {
+  const base = cats.filter(c => !c.iptvListId);
+  return base.concat(iptvService.enabledLists().map(l => ({
+    id: IPTV_CATEGORY_PREFIX + l.id,
+    name: IPTV_CATEGORY_LABEL + l.name,
+    iptvListId: l.id
+  })));
+}
+
+// Long lists (free IPTV: up to ~2400 channels) only keep the rows around the cursor in the DOM.
+// Row pitch = row height + list gap (.live-channel-card 65px, .pc-row 84px, gap 8px).
+const CHANNEL_PITCH = 73;
+const DRAWER_PITCH = 92;
+const LIST_GAP = 8;
+const WINDOW_FROM = 80;
+const WINDOW_BEFORE = 20;
+const WINDOW_AFTER = 30;
+function listWindow(total: number, cursor: number): [number, number] {
+  if (total <= WINDOW_FROM) return [0, total];
+  const start = Math.max(0, Math.min(cursor - WINDOW_BEFORE, total - WINDOW_BEFORE - WINDOW_AFTER));
+  return [start, Math.min(total, start + WINDOW_BEFORE + WINDOW_AFTER)];
+}
+/** Empty block standing for `rows` rows that are not rendered */
+function rowsSpacer(rows: number, pitch: number) {
+  return rows > 0 ? <div className="live-list-spacer" style={{ height: rows * pitch - LIST_GAP }} /> : null;
+}
+
+// Fast, zero-reflow nearest scroll for TV list containers: replaces scrollIntoView / offsetTop reflows
+function fastScrollList(container: HTMLElement, targetIndex: number, itemPitch: number, pad = 12) {
+  const targetTop = targetIndex * itemPitch;
+  const cTop = container.scrollTop;
+  const cHeight = container.clientHeight || 700;
+  if (targetTop < cTop + pad) {
+    container.scrollTop = Math.max(0, targetTop - pad);
+  } else if (targetTop + itemPitch > cTop + cHeight - pad) {
+    container.scrollTop = targetTop + itemPitch - cHeight + pad;
+  }
+}
+
+const LiveTvViewInner: React.FC<LiveTvViewProps> = ({
+  focus,
+  isActiveTab = true,
+  isFocusActive = true,
+  isFullscreen,
+  tunedChannel,
+  favMap,
+  showOsd = false,
+  showChannelsDrawer = false,
+  drawerFocusIndex = 0,
+  drawerArea = 'channels',
+  drawerQuery = '',
+  drawerKb = KB_INITIAL,
+  onDrawerResults,
+  drawerCatIndex = 0,
+  fullscreenFocusBtn = 'none',
+  screenOff = false,
+  onScreenOff,
+  onTuneChannel,
+  onEnterFullscreen,
+  onExitFullscreen,
+  onToggleFavorite,
+  onToggleChannelsDrawer,
+  onToggleOsd,
+  onChannelsLoaded,
+  onCategoriesLoaded,
+  onSelectCategory,
+  onOpenDrawerSearch,
+  numericBuffer,
+  catchupChannel,
+  setCatchupChannel
+}) => {
+  useRenderCount('LiveTvView');
+  useViewProfiler('TV en Vivo');
+  const [streamQuality, setStreamQuality] = useState<string>('');
+  const [internalCatchup, setInternalCatchup] = useState<LiveChannel | null>(null);
+
+  const activeCatchupChannel = catchupChannel !== undefined ? catchupChannel : internalCatchup;
+  const onOpenCatchup = (ch: LiveChannel) => {
+    if (setCatchupChannel) setCatchupChannel(ch);
+    else setInternalCatchup(ch);
+  };
+  const onCloseCatchup = () => {
+    if (setCatchupChannel) setCatchupChannel(null);
+    else setInternalCatchup(null);
+  };
+
+  // Reset quality when changing channel
+  useEffect(() => {
+    setStreamQuality('');
+  }, [tunedChannel]);
+
+  // Query AVPlay hardware stream quality when OSD is visible
+  useEffect(() => {
+    if (isFullscreen && showOsd && (window as any).XuperAVPlay && (window as any).XuperAVPlay.getCurrentStreamQuality) {
+      try {
+        const q = (window as any).XuperAVPlay.getCurrentStreamQuality();
+        if (q && q.label) setStreamQuality(q.label);
+      } catch (e) {}
+    }
+  }, [isFullscreen, showOsd, tunedChannel]);
+  const savedCatIdx = useMemo(() => {
+    try {
+      const v = localStorage.getItem(pk('xuper_last_live_cat_idx'));
+      if (v !== null) {
+        const parsed = parseInt(v, 10);
+        if (!isNaN(parsed)) return parsed;
+      }
+    } catch {}
+    return 4;
+  }, []);
+  const selectedCatIndex = focus.selectedCatIndex !== undefined ? focus.selectedCatIndex : savedCatIdx;
+  const [categories, setCategories] = useState<LiveCategory[]>(() => withIptvCategories(DEFAULT_LIVE_CATEGORIES));
+  const [channels, setChannels] = useState<LiveChannel[]>([]);
+  const [isLoadingChannels, setIsLoadingChannels] = useState<boolean>(true);
+  // A free IPTV list that could not be downloaded
+  const [channelsError, setChannelsError] = useState<string>('');
+  // Signal of the playing channel: a channel that does not answer shows a message, not a black box
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>(() => playerService.getLiveStatus());
+  useEffect(() => playerService.onLiveStatus(setLiveStatus), []);
+  const [lockTick, setLockTick] = useState<number>(0);
+
+  // Re-filter channel lists when the parental settings or the session lock change
+  useEffect(() => parentalService.subscribe(() => setLockTick(t => t + 1)), []);
+  const [liveClock, setLiveClock] = useState<string>('20:00');
+
+  const catListRef = useRef<HTMLDivElement>(null);
+  const channelListRef = useRef<HTMLDivElement>(null);
+  const drawerListRef = useRef<HTMLDivElement>(null);
+  const drawerCatsRef = useRef<HTMLDivElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
+  // The hardware player draws the preview in a fixed screen rectangle: when the box changes size or place (the
+  // columns settle, fonts load, fullscreen and back), that rectangle follows it
+  useEffect(() => {
+    const box = previewBoxRef.current;
+    const av = (window as any).XuperAVPlay;
+    if (!box || !av) return;
+    if (typeof (window as any).ResizeObserver !== 'function') {
+      // Older TVs: check the box once a second instead
+      let last = '';
+      const poll = setInterval(() => {
+        const r = box.getBoundingClientRect();
+        const now = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+        if (now !== last) {
+          last = now;
+          if (av.isPreviewActive) av.syncDisplayRect();
+        }
+      }, 1000);
+      return () => clearInterval(poll);
+    }
+    let frame = 0;
+    const ro = new (window as any).ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { if (av.isPreviewActive) av.syncDisplayRect(); });
+    });
+    ro.observe(box);
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); };
+  }, []);
+  const channelMasterCache = useRef<Record<string, LiveChannel>>(globalChannelMasterCache);
+
+  // Live Clock updater for InfoBar OSD
+  useEffect(() => {
+    const updateTime = () => {
+      const d = new Date();
+      const hrs = d.getHours();
+      const mins = d.getMinutes().toString().padStart(2, '0');
+      const ampm = hrs >= 12 ? 'PM' : 'AM';
+      const h12 = hrs % 12 || 12;
+      setLiveClock(`${h12}:${mins} ${ampm}`);
+    };
+    updateTime();
+    const timer = setInterval(updateTime, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Fast direct scrolling without animation lag - zero-reflow fastScrollList
+  useEffect(() => {
+    if (!isFullscreen && isFocusActive && focus.area === 'cats' && catListRef.current) {
+      const container = catListRef.current;
+      if (focus.catIndex === 0) {
+        container.scrollTop = 0;
+        return;
+      }
+      if (focus.catIndex === categories.length - 1) {
+        container.scrollTop = container.scrollHeight;
+        return;
+      }
+      fastScrollList(container, focus.catIndex, 48, 12);
+    }
+  }, [isFullscreen, isFocusActive, focus.area, focus.catIndex, categories.length]);
+
+  useEffect(() => {
+    if (!isFullscreen && isFocusActive && focus.area === 'channels' && channelListRef.current) {
+      const container = channelListRef.current;
+      if (focus.channelIndex === 0) {
+        container.scrollTop = 0;
+        return;
+      }
+      if (focus.channelIndex === channels.length - 1) {
+        container.scrollTop = container.scrollHeight;
+        return;
+      }
+      fastScrollList(container, focus.channelIndex, CHANNEL_PITCH, 16);
+    }
+  }, [isFullscreen, isFocusActive, focus.area, focus.channelIndex, channels.length]);
+
+  useEffect(() => {
+    if (isFullscreen && showChannelsDrawer && drawerListRef.current) {
+      const container = drawerListRef.current;
+      if (drawerFocusIndex === 0) {
+        container.scrollTop = 0;
+        return;
+      }
+      if (drawerFocusIndex === channels.length - 1) {
+        container.scrollTop = container.scrollHeight;
+        return;
+      }
+      fastScrollList(container, drawerFocusIndex, DRAWER_PITCH, 16);
+    }
+  }, [isFullscreen, showChannelsDrawer, drawerFocusIndex, channels.length]);
+
+  // Keep the category cursor of the fullscreen drawer visible
+  useEffect(() => {
+    if (!isFullscreen || !showChannelsDrawer || !drawerCatsRef.current) return;
+    if (drawerCatIndex === 0) {
+      drawerCatsRef.current.scrollTop = 0;
+      return;
+    }
+    fastScrollList(drawerCatsRef.current, drawerCatIndex, 52, 12);
+  }, [isFullscreen, showChannelsDrawer, drawerCatIndex, drawerArea]);
+
+  // Drawer search: looks through every channel already loaded (all categories)
+  const drawerResults = useMemo(() => {
+    const q = normalizeText(drawerQuery.trim());
+    if (!q) return [] as LiveChannel[];
+    const seen = new Set<string>();
+    const found: LiveChannel[] = [];
+    const pool = [...channels, ...Object.values(channelMasterCache.current)];
+    for (const ch of pool) {
+      const key = String(ch.id || ch.code);
+      if (seen.has(key)) continue;
+      if (normalizeText(ch.name).includes(q) || normalizeText(ch.code).includes(q)) {
+        seen.add(key);
+        found.push(ch);
+      }
+    }
+    return filterLockedChannels(found, categories, '').slice(0, 60);
+  }, [drawerQuery, channels, categories, lockTick]);
+
+  useEffect(() => {
+    if (onDrawerResults) onDrawerResults(drawerResults);
+  }, [drawerResults]);
+
+  const drawerSearching = drawerQuery.trim().length > 0;
+  const drawerChannels = drawerSearching ? drawerResults : channels;
+
+
+  // Load Categories on mount (and when the +18 section or a free IPTV list is turned on/off) and notify parent
+  const [adultTick, setAdultTick] = useState(0);
+  useEffect(() => parentalService.subscribe(() => setAdultTick(t => t + 1)), []);
+  useEffect(() => iptvService.subscribe(() => setAdultTick(t => t + 1)), []);
+  useEffect(() => {
+    const available = withIptvCategories(DEFAULT_LIVE_CATEGORIES);
+    setCategories(available);
+    if (onCategoriesLoaded) onCategoriesLoaded(available);
+  }, [adultTick]);
+
+  const activeCategory = categories[selectedCatIndex] || categories[0];
+  // The tuned channel keeps the name of the category it was picked from (for the problem report)
+  const tune = useCallback(
+    (ch: LiveChannel) => onTuneChannel(ch.categoryName || !activeCategory ? ch : { ...ch, categoryName: activeCategory.name }),
+    [onTuneChannel, activeCategory]
+  );
+
+declare global {
+  interface Window {
     XuperAVPlay?: any;
     webapis?: any;
   }
@@ -509,125 +860,12 @@ const LiveTvViewInner: React.FC<LiveTvViewProps> = ({
       return () => { alive = false; };
     }
 
-    // 1. In-memory cache: 0ms instant display! Background revalidate if older than 10 mins
-    if (categoryChannelsCache.has(catId)) {
-      const cached = filterLockedChannels(categoryChannelsCache.get(catId)!, categories, catId);
-      setChannels(cached);
-      setIsLoadingChannels(false);
-      if (onChannelsLoaded) onChannelsLoaded(cached);
-
-      // Silent background revalidation: keep live EPG / channel updates fresh without flickering
-      const parsedEntry = getChannelEntry(catId);
-      const isFresh = parsedEntry && (Date.now() - parsedEntry.at < 10 * 60 * 1000);
-      if (!isFresh && window.MagisClient && typeof window.MagisClient.getLiveChannels === 'function') {
-        window.MagisClient.getLiveChannels(catId, 1, 50, (err: any, list: any[]) => {
-          if (!alive || err || !Array.isArray(list) || !list.length) return;
-          const chs: LiveChannel[] = list.map((c, idx) => ({
-            id: c.channelCode || c.id || idx,
-            name: c.name || c.channelName || 'Canal',
-            code: c.channelCode || String(c.id || ''),
-            url: c.streamUrl || '',
-            logo: c.logo || c.channelLogo || '',
-            now: realText(c.now || c.currentProgram),
-            next: realText(c.next || c.nextProgram),
-            time: c.time || 'EN VIVO',
-            isFav: !!favMap[channelKey(c)]
-          }));
-          chs.forEach(c => {
-            channelMasterCache.current[String(c.id || c.code)] = c;
-          });
-          categoryChannelsCache.set(catId, chs);
-          const visible = filterLockedChannels(chs, categories, catId);
-          setChannels(visible);
-          setChannelEntry(catId, chs);
-        });
-      }
-      return;
-    }
-
-    // 2. Saved list (memory, loaded from IndexedDB at start): 0ms instant display!
-    try {
-      const parsed = getChannelEntry(catId);
-      if (parsed) {
-        if (Array.isArray(parsed.channels) && parsed.channels.length) {
-          const cachedList = normalizeChannels<LiveChannel>(parsed.channels);
-          categoryChannelsCache.set(catId, cachedList);
-          const visible = filterLockedChannels(cachedList, categories, catId);
-          setChannels(visible);
-          cachedList.forEach((c: LiveChannel) => {
-            channelMasterCache.current[String(c.id || c.code)] = c;
-          });
-          setIsLoadingChannels(false);
-          if (onChannelsLoaded) onChannelsLoaded(visible);
-
-          // Silent background revalidation if data is older than 10 mins
-          const isFresh = (Date.now() - parsed.at < 10 * 60 * 1000);
-          if (!isFresh && window.MagisClient && typeof window.MagisClient.getLiveChannels === 'function') {
-            window.MagisClient.getLiveChannels(catId, 1, 50, (err: any, list: any[]) => {
-              if (!alive || err || !Array.isArray(list) || !list.length) return;
-              const chs: LiveChannel[] = list.map((c, idx) => ({
-                id: c.channelCode || c.id || idx,
-                name: c.name || c.channelName || 'Canal',
-                code: c.channelCode || String(c.id || ''),
-                url: c.streamUrl || '',
-                logo: c.logo || c.channelLogo || '',
-                now: realText(c.now || c.currentProgram),
-                next: realText(c.next || c.nextProgram),
-                time: c.time || 'EN VIVO',
-                isFav: !!favMap[channelKey(c)]
-              }));
-              chs.forEach(c => {
-                channelMasterCache.current[String(c.id || c.code)] = c;
-              });
-              categoryChannelsCache.set(catId, chs);
-              const visibleFresh = filterLockedChannels(chs, categories, catId);
-              setChannels(visibleFresh);
-              setChannelEntry(catId, chs);
-            });
-          }
-          return;
-        }
-      }
-    } catch (e) {}
-
-    // 3. Fallback to API if not cached yet
-    setIsLoadingChannels(true);
-    if (window.MagisClient && typeof window.MagisClient.getLiveChannels === 'function') {
-      window.MagisClient.getLiveChannels(catId, 1, 50, (err: any, list: any[]) => {
-        if (!alive) return;
-        if (!err && Array.isArray(list) && list.length) {
-          const chs: LiveChannel[] = list.map((c, idx) => ({
-            id: c.channelCode || c.id || idx,
-            name: c.name || c.channelName || 'Canal',
-            code: c.channelCode || String(c.id || ''),
-            url: c.streamUrl || '',
-            logo: c.logo || c.channelLogo || '',
-            now: realText(c.now || c.currentProgram),
-            next: realText(c.next || c.nextProgram),
-            time: c.time || 'EN VIVO',
-            isFav: !!favMap[channelKey(c)]
-          }));
-          chs.forEach(c => {
-            channelMasterCache.current[String(c.id || c.code)] = c;
-          });
-          categoryChannelsCache.set(catId, chs);
-          const visible = filterLockedChannels(chs, categories, catId);
-          setChannels(visible);
-          setChannelEntry(catId, chs);
-          if (onChannelsLoaded) onChannelsLoaded(visible);
-        } else {
-          // No channels from the portal: an empty list (never made-up channels)
-          setChannels([]);
-          if (onChannelsLoaded) onChannelsLoaded([]);
-        }
-        setIsLoadingChannels(false);
-      });
-    } else {
-      setChannels([]);
-      if (onChannelsLoaded) onChannelsLoaded([]);
-      setIsLoadingChannels(false);
-    }
-    return () => { alive = false; };
+    // OsmTV only displays categories backed by an imported or enabled M3U list.
+    setChannels([]);
+    setIsLoadingChannels(false);
+    setChannelsError('');
+    if (onChannelsLoaded) onChannelsLoaded([]);
+    return;
   }, [activeCategory, favMap, categories, lockTick]);
 
   // When channels load and nothing is tuned yet (first run), tune the saved channel or the first one.
