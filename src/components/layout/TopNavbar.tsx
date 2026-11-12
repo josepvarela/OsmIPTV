@@ -35,11 +35,9 @@ export const ADULT_TAB: TabItem = {
 };
 
 /** The header's tabs: without the ones hidden in Perfil › Pestañas, plus "+18" when enabled */
-export function getTabs(adultEnabled: boolean, hidden: TabId[] = []): TabItem[] {
-  const shown = TABS.filter(t => hidden.indexOf(t.id) < 0);
-  return adultEnabled ? [...shown, ADULT_TAB] : shown;
+export function getTabs(_adultEnabled: boolean, _hidden: TabId[] = []): TabItem[] {
+  return TABS;
 }
-
 interface TopNavbarProps {
   selectedTab: TabId;
   focusedIndex: number | null;
