@@ -201,7 +201,7 @@ const LiveTvViewInner: React.FC<LiveTvViewProps> = ({
         if (!isNaN(parsed)) return parsed;
       }
     } catch {}
-    return 4;
+    return 0;
   }, []);
   const selectedCatIndex = focus.selectedCatIndex !== undefined ? focus.selectedCatIndex : savedCatIdx;
   const [categories, setCategories] = useState<LiveCategory[]>(() => withIptvCategories(DEFAULT_LIVE_CATEGORIES));
