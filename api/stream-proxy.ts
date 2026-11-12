@@ -39,6 +39,8 @@ async function validateTarget(value: string): Promise<URL> {
   if (target.protocol !== 'https:' && !(allowHttp && target.protocol === 'http:')) {
     throw new Error('Only HTTPS stream URLs are allowed');
   }
+  const expectedPort = target.protocol === 'https:' ? '443' : '80';
+  if (target.port && target.port !== expectedPort) throw new Error('Non-standard stream ports are not allowed');
   if (target.username || target.password || !allowedHosts().has(target.hostname.toLowerCase())) {
     throw new Error('Stream host is not in STREAM_PROXY_ALLOWED_HOSTS');
   }
