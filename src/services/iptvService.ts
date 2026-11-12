@@ -119,8 +119,8 @@ class IptvService {
   public async importText(name: string, text: string): Promise<IptvList> {
     const cleanName = String(name || '').trim().slice(0, 48);
     if (!cleanName) throw new Error('Escribe un nombre para la lista.');
-    const channels = parseM3u(text);
     const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const channels = parseM3u(text, `iptv:${id}`);
     const list: IptvList = { id, name: cleanName, url: '', custom: true };
     try { localStorage.setItem(CUSTOM_KEY, JSON.stringify([...this.customLists(), list])); }
     catch { throw new Error('No hay espacio disponible para guardar otra lista.'); }
@@ -177,7 +177,7 @@ class IptvService {
     if (!list || !list.url) return Promise.reject(new Error(`No se encontró la lista ${id}.`));
     const t0 = Date.now();
     const p = download(list.url).then(text => {
-      const channels = parseM3u(text);
+      const channels = parseM3u(text, `iptv:${id}`);
       console.log(`[iptv] ${id}: ${channels.length} channels in ${Date.now() - t0} ms`);
       this.memory[id] = channels;
       kvSet(CACHE_PREFIX + id, { at: Date.now(), channels } as SavedList);
