@@ -64,9 +64,23 @@ export default async function handler(req: any, res: any) {
     res.status(upstream.status);
     const type = upstream.headers.get('content-type');
     if (type) res.setHeader('Content-Type', type);
-    const bytes = Buffer.from(await upstream.arrayBuffer());
-    if (bytes.length > 8 * 1024 * 1024) return res.status(502).send('Portal response too large');
-    return res.send(bytes);
+    const declaredLength = Number(upstream.headers.get('content-length') || 0);
+    if (declaredLength > 8 * 1024 * 1024) return res.status(502).send('Portal response too large');
+    const reader = upstream.body?.getReader();
+    if (!reader) return res.end();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > 8 * 1024 * 1024) {
+        await reader.cancel();
+        return res.status(502).send('Portal response too large');
+      }
+      chunks.push(part.value);
+    }
+    return res.send(Buffer.concat(chunks.map(chunk => Buffer.from(chunk))));
   } catch (error: any) {
     return res.status(controller.signal.aborted ? 504 : 502)
       .json({ error: error?.message || 'Portal API request failed' });
