@@ -21,23 +21,21 @@ const done = new Set<SplashTask>();
 let hidden = false;
 
 function fill(pct: number): void {
-  const el = document.querySelector('#xuper-splash .xs-fill') as HTMLElement | null;
+  const el = document.querySelector('#osmtv-splash .xs-fill') as HTMLElement | null;
   if (el) el.style.width = `${Math.min(100, Math.round(pct))}%`;
 }
 
 export function setSplashStatus(text: string): void {
-  const el = document.querySelector('#xuper-splash .xs-status');
+  const el = document.querySelector('#osmtv-splash .xs-status');
   if (el) el.textContent = text;
 }
 
 function hideSplash(): void {
   if (hidden) return;
   hidden = true;
-  // First screen reached: a downloaded update that got this far is good (public/js/boot.js)
-  if (window.XuperBoot) window.XuperBoot.ok();
   fill(100);
   console.log(`[startup] splash hidden at ${Math.round(performance.now())} ms (done: ${Array.from(done).join(', ') || 'none'})`);
-  const el = document.getElementById('xuper-splash');
+  const el = document.getElementById('osmtv-splash');
   if (!el) return;
   // Let the bar reach 100% before fading out
   setTimeout(() => {
