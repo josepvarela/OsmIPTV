@@ -6,7 +6,7 @@
     <icon src="icon.png"/>
     <name>OsmTV</name>
     <description>Reproductor IPTV M3U/M3U8 para Samsung Tizen TV</description>
-    <author href="https://webosflux.com" email="dev@webosflux.com">OsmTV</author>
+    <author href="https://github.com/josepvarela/OsmTV">OsmTV</author>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.audio"/>
