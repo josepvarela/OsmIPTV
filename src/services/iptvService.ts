@@ -13,7 +13,7 @@ export interface IptvList {
 
 const BASE = 'https://iptv-org.github.io/iptv/';
 export const IPTV_LISTS: IptvList[] = [
-  { id: 'co', name: 'Colombia', url: `${BASE}countries/co.m3u`, defaultOn: true },
+  { id: 'co', name: 'Colombia', url: `${BASE}countries/co.m3u` },
   { id: 'mx', name: 'México', url: `${BASE}countries/mx.m3u`, defaultOn: true },
   { id: 'es', name: 'España', url: `${BASE}countries/es.m3u`, defaultOn: true },
   { id: 'ar', name: 'Argentina', url: `${BASE}countries/ar.m3u` },
