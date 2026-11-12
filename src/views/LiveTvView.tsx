@@ -14,7 +14,6 @@ import { CatchupModal } from '../components/live/CatchupModal';
 import { normalizeText } from '../utils/normalizeText';
 import { getChannelEntry, setChannelEntry } from '../lib/channelCache';
 import { pk } from '../lib/localProfiles';
-import { epicSportsService } from '../services/epicSportsService';
 
 declare global {
   interface Window {
@@ -25,115 +24,7 @@ declare global {
 }
 
 export const DEFAULT_LIVE_CATEGORIES: LiveCategory[] = [
-  { id: 'favs', name: 'Favoritos', isFav: true },
-  { id: 76182, name: 'Todos los canales' },
-  { id: 76206, name: 'Deportes en Vivo' },
-  { id: 'espn', name: 'ESPN', isEspn: true, badge: 'BETA' },
-  { id: 'epic-sports', name: 'Deportes+', isEpicSports: true, badge: 'BETA' },
-  { id: 76205, name: 'Cine & Series 24/7' },
-  { id: 76188, name: 'Colombia' },
-  { id: 76191, name: 'España' },
-  { id: 76197, name: 'México' },
-  { id: 76190, name: 'Argentina' },
-  { id: 76195, name: 'Chile & Perú' },
-  { id: 76189, name: 'Venezuela' },
-  { id: 76192, name: 'Ecuador' },
-  { id: 76193, name: 'Bolivia' },
-  { id: 76194, name: 'Uruguay' },
-  { id: 76196, name: 'Paraguay' },
-  { id: 76198, name: 'Panamá' },
-  { id: 76199, name: 'Puerto Rico' },
-  { id: 76200, name: 'Costa Rica' },
-  { id: 76201, name: 'Estados Unidos' },
-  { id: 76202, name: 'República Dominicana' },
-  { id: 76203, name: 'Guatemala' },
-  { id: 76204, name: 'Honduras' },
-  { id: 76207, name: 'El Salvador' },
-  { id: 76208, name: 'Nicaragua' },
-  { id: 76209, name: 'Brasil' },
-  { id: 76210, name: 'Infantiles' },
-  { id: 76211, name: 'Noticias' },
-  { id: 76212, name: 'Música' },
-  { id: 76213, name: 'Documentales' },
-  { id: 76214, name: 'Religiosos' },
-  { id: 76215, name: 'Canales Premium' },
-  { id: 76216, name: 'Variedades' },
-  { id: 76217, name: 'Cultura y Ciencia' },
-  { id: 76218, name: 'Anime 24/7' },
-  { id: 76219, name: 'Retro TV' },
-  { id: 76220, name: 'Series Retro' },
-  { id: 76221, name: 'Cine Acción' },
-  { id: 76222, name: 'Cine Comedia' },
-  { id: 76223, name: 'Cine Terror' },
-  { id: 76224, name: 'Eventos PPV' },
-  { id: 'addons', name: '➕ Addons M3U', isM3u: true }
-];
-
-export const ESPN_DEFAULT_FEEDS: LiveChannel[] = [
-  {
-    id: 'wiwy-espn-1',
-    code: 'wiwy-espn-1',
-    name: 'ESPN',
-    url: 'http://190.61.47.54:8000/play/a004/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-2',
-    code: 'wiwy-espn-2',
-    name: 'ESPN 2',
-    url: 'http://190.61.47.54:8000/play/a005/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-2-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-premium',
-    code: 'wiwy-espn-premium',
-    name: 'ESPN Premium',
-    url: 'http://158.172.155.130:8000/play/a0ao/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-mx',
-    code: 'wiwy-espn-mx',
-    name: 'ESPN México',
-    url: 'http://168.228.44.241:9997/play/a06p/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-4',
-    code: 'wiwy-espn-4',
-    name: 'ESPN 4',
-    url: 'http://181.78.197.59:8000/play/a07n/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-usa',
-    code: 'wiwy-espn-usa',
-    name: 'ESPN USA HD',
-    url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-2-usa',
-    code: 'wiwy-espn-2-usa',
-    name: 'ESPN 2 USA HD',
-    url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-2-us.png',
-    time: 'EN VIVO'
-  },
-  {
-    id: 'wiwy-espn-8',
-    code: 'wiwy-espn-8',
-    name: 'ESPN The Ocho',
-    url: 'https://d3b6q2ou5kp8ke.cloudfront.net/ESPNTheOcho.m3u8',
-    logo: 'https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/espn-us.png',
-    time: 'EN VIVO'
-  }
+  { id: 'favs', name: 'Favoritos', isFav: true }
 ];
 
 export interface LiveTvFocus {
@@ -465,53 +356,9 @@ const LiveTvViewInner: React.FC<LiveTvViewProps> = ({
   useEffect(() => parentalService.subscribe(() => setAdultTick(t => t + 1)), []);
   useEffect(() => iptvService.subscribe(() => setAdultTick(t => t + 1)), []);
   useEffect(() => {
-    if (window.MagisClient && typeof window.MagisClient.getLiveCategories === 'function') {
-      window.MagisClient.getLiveCategories((err: any, cats: any[]) => {
-        if (!err && Array.isArray(cats) && cats.length) {
-          const adultOn = parentalService.isAdultEnabled();
-          const formatted: LiveCategory[] = cats
-            .map(c => ({ id: c.id || c.columnId, name: c.name || c.title }))
-            // The adult category ("18+") exists only while the +18 section is on
-            .filter(c => adultOn || !parentalService.isAdultCategory(c.name));
-          // Find position of "Deportes" or insert after Favorites/Todos
-          const sportsIdx = formatted.findIndex(c => /deportes/i.test(c.name));
-          const espnCat: LiveCategory = { id: 'espn', name: 'ESPN', isEspn: true, badge: 'BETA' };
-          const epicCat: LiveCategory = { id: 'epic-sports', name: 'Deportes+', isEpicSports: true, badge: 'BETA' };
-
-          let ordered: LiveCategory[] = [];
-          if (sportsIdx !== -1) {
-            // Insert ESPN and Deportes+ right after the Deportes category
-            ordered = [
-              { id: 'favs', name: 'Favoritos', isFav: true },
-              ...formatted.slice(0, sportsIdx + 1),
-              espnCat,
-              epicCat,
-              ...formatted.slice(sportsIdx + 1)
-            ];
-          } else {
-            // Fallback if no category matches "deportes"
-            ordered = [
-              { id: 'favs', name: 'Favoritos', isFav: true },
-              espnCat,
-              epicCat,
-              ...formatted
-            ];
-          }
-
-          const allCats = withIptvCategories(ordered);
-          setCategories(allCats);
-          if (onCategoriesLoaded) onCategoriesLoaded(allCats);
-        } else {
-          const fallback = withIptvCategories(DEFAULT_LIVE_CATEGORIES);
-          setCategories(fallback);
-          if (onCategoriesLoaded) onCategoriesLoaded(fallback);
-        }
-      });
-    } else {
-      const fallback = withIptvCategories(DEFAULT_LIVE_CATEGORIES);
-      setCategories(fallback);
-      if (onCategoriesLoaded) onCategoriesLoaded(fallback);
-    }
+    const available = withIptvCategories(DEFAULT_LIVE_CATEGORIES);
+    setCategories(available);
+    if (onCategoriesLoaded) onCategoriesLoaded(available);
   }, [adultTick]);
 
   const activeCategory = categories[selectedCatIndex] || categories[0];
@@ -628,95 +475,6 @@ const LiveTvViewInner: React.FC<LiveTvViewProps> = ({
       setChannels(favChannels);
       setIsLoadingChannels(false);
       if (onChannelsLoaded) onChannelsLoaded(favChannels);
-      return;
-    }
-
-    // ESPN category: direct verified ESPN feeds + portal feeds
-    if (activeCategory.id === 'espn' || activeCategory.isEspn) {
-      const isEspnChannel = (name: string) => /\bespn\b/i.test(name) || /^espn/i.test(name.trim());
-      const sortEspn = (a: LiveChannel, b: LiveChannel) => {
-        const getPriority = (name: string) => {
-          const n = name.toLowerCase();
-          if (n === 'espn') return 1;
-          if (n === 'espn 2') return 2;
-          if (n.includes('premium')) return 3;
-          if (n.includes('méxico') || n.includes('mexico')) return 4;
-          if (n === 'espn 4') return 5;
-          if (n.includes('usa hd') && !n.includes('2')) return 6;
-          if (n.includes('2 usa hd')) return 7;
-          if (n.includes('ocho')) return 8;
-          return 10;
-        };
-        const pA = getPriority(a.name);
-        const pB = getPriority(b.name);
-        if (pA !== pB) return pA - pB;
-        return a.name.localeCompare(b.name);
-      };
-
-      // 1. Start with the verified direct ESPN feeds
-      const feeds: LiveChannel[] = ESPN_DEFAULT_FEEDS.map(f => ({
-        ...f,
-        isFav: !!favMap[channelKey(f)]
-      }));
-
-      // 2. Discover any additional ESPN feeds from portal channels in master cache
-      const fromMaster = Object.values(channelMasterCache.current).filter(c => isEspnChannel(c.name));
-      fromMaster.forEach(ch => {
-        const exists = feeds.some(f => f.name.toLowerCase() === ch.name.toLowerCase() || (ch.code && f.code === ch.code));
-        if (!exists) {
-          feeds.push({ ...ch, isFav: !!favMap[channelKey(ch)] });
-        }
-      });
-
-      feeds.sort(sortEspn);
-      feeds.forEach(c => {
-        channelMasterCache.current[String(c.id || c.code)] = c;
-      });
-
-      const visible = filterLockedChannels(feeds, categories, 'espn');
-      setChannels(visible);
-      categoryChannelsCache.set('espn', feeds);
-      setChannelEntry('espn', feeds);
-      setIsLoadingChannels(false);
-      if (onChannelsLoaded) onChannelsLoaded(visible);
-      return;
-    }
-
-    // Epic Sports (Deportes Latam) category: 27 channels with custom pulsera handshake
-    if (activeCategory.id === 'epic-sports' || activeCategory.isEpicSports) {
-      // 1. Render immediately from memory/static list (0ms delay)
-      const initialRaw = epicSportsService.getStaticChannels();
-      const initialFeeds: LiveChannel[] = initialRaw.map(c => ({
-        ...c,
-        isFav: !!favMap[channelKey(c)]
-      }));
-      initialFeeds.forEach(c => {
-        channelMasterCache.current[String(c.id || c.code)] = c;
-      });
-      const visible = filterLockedChannels(initialFeeds, categories, 'epic-sports');
-      setChannels(visible);
-      categoryChannelsCache.set('epic-sports', initialFeeds);
-      setChannelEntry('epic-sports', initialFeeds);
-      setIsLoadingChannels(false);
-      if (onChannelsLoaded) onChannelsLoaded(visible);
-
-      // 2. Fetch fresh dynamic list in the background
-      epicSportsService.getChannels().then(rawChannels => {
-        const freshFeeds: LiveChannel[] = rawChannels.map(c => ({
-          ...c,
-          isFav: !!favMap[channelKey(c)]
-        }));
-        freshFeeds.forEach(c => {
-          channelMasterCache.current[String(c.id || c.code)] = c;
-        });
-        const freshVisible = filterLockedChannels(freshFeeds, categories, 'epic-sports');
-        setChannels(freshVisible);
-        categoryChannelsCache.set('epic-sports', freshFeeds);
-        setChannelEntry('epic-sports', freshFeeds);
-        if (onChannelsLoaded) onChannelsLoaded(freshVisible);
-      }).catch(err => {
-        console.warn('[LiveTvView] Failed background sync for Epic channels:', err);
-      });
       return;
     }
 
