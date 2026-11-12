@@ -18,3 +18,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: osmtv-preview
+          path: dist/
+          retention-days: 7
