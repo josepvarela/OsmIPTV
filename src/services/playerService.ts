@@ -1,14 +1,11 @@
 import { LiveChannel } from '../types/channel';
-import { isRegionBlocked } from '../lib/portalErrors';
 import { backBufferFor } from '../lib/tvMemory';
 import { normalizeChannel } from '../lib/channelKey';
 import { hostOf, isIspBlockPage, logPlayback, setPlaybackContext } from '../lib/playbackLog';
 import { createSequenceFixer } from '../lib/mediaSequence';
-import { epicSportsService } from './epicSportsService';
 
 declare global {
   interface Window {
-    MagisClient?: any;
     XuperAVPlay?: any;
     XuperPlatform?: any;
     __xuperCurrentStreamMeta?: any;
@@ -433,47 +430,23 @@ class PlayerService {
    * Can be called on cursor hover (dwell ~350ms) or for adjacent channels (CH- / CH+).
    */
   public prewarm(channel: LiveChannel | null | undefined): void {
-    if (!channel) return;
+    if (!channel || !channel.url || !/^https?:\/\//i.test(channel.url)) return;
     const code = String(channel.code || channel.id);
     if (!code || this.prewarmedCodes.has(code) || this.activeChannelCode === code) return;
     this.prewarmedCodes.add(code);
-
-    // Limit cache set size
     if (this.prewarmedCodes.size > 25) {
-      const it = this.prewarmedCodes.values();
-      this.prewarmedCodes.delete(it.next().value!);
+      const oldest = this.prewarmedCodes.values().next().value;
+      if (oldest) this.prewarmedCodes.delete(oldest);
     }
-
     try {
-      if (channel.url && channel.url.startsWith('http')) {
-        // Direct stream: pre-connect TCP/TLS to host
-        const match = channel.url.match(/^(https?:\/\/[^/]+)/i);
-        if (match && match[1]) {
-          const origin = match[1];
-          if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
-            const link = document.createElement('link');
-            link.rel = 'preconnect';
-            link.href = origin;
-            document.head.appendChild(link);
-          }
-        }
-        if (channel.url.includes('epictvparaiphone.top') || channel.url.includes('playlatam.site')) {
-          epicSportsService.getPulseraToken().catch(() => {});
-        }
-      } else if (window.MagisClient && typeof window.MagisClient.resolveLive === 'function') {
-        // Portal stream: pre-resolve so it gets stored in liveResolveCache[code]
-        window.MagisClient.resolveLive(code, (err: any, meta: any) => {
-          if (!err && meta && meta.url) {
-            const m = meta.url.match(/^(https?:\/\/[^/]+)/i);
-            if (m && m[1]) {
-              const link = document.createElement('link');
-              link.rel = 'preconnect';
-              link.href = m[1];
-              document.head.appendChild(link);
-            }
-          }
-        });
-      }
+      const match = channel.url.match(/^(https?:\/\/[^/]+)/i);
+      if (!match || !match[1]) return;
+      const origin = match[1];
+      if (document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) return;
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      document.head.appendChild(link);
     } catch (_) {}
   }
 
@@ -543,100 +516,29 @@ class PlayerService {
     if (!videoEl) return;
     window.XuperPlatform?.setScreenSaver?.(false);
     const code = String(channel.code || channel.id);
-    console.log('[PlayerService] Resolving live channel:', channel.name, code);
-    setPlaybackContext({ channel: channel.name, category: channel.categoryName, source: channel.url ? 'directo' : 'portal' });
     this.lastHlsError = '';
     this.usingAvPreview = false;
     this.watchStart(code, videoEl);
+    setPlaybackContext({ channel: channel.name, category: channel.categoryName, source: 'lista M3U' });
 
-    // If channel has direct stream URL (M3U / IPTV / Epic Sports)
-    if (channel.url && channel.url.startsWith('http')) {
-      if (channel.url.includes('epictvparaiphone.top') || channel.url.includes('playlatam.site')) {
-        epicSportsService.getPulseraToken().then(token => {
-          if (this.activeChannelCode !== code) return;
-          window.__xuperCurrentStreamMeta = {
-            url: channel.url,
-            headers: { 'X-Pulsera': token }
-          };
-          this.streamHls(channel.url!, videoEl, window.__xuperCurrentStreamMeta, code);
-        }).catch(() => {
-          if (this.activeChannelCode !== code) return;
-          this.streamHls(channel.url!, videoEl, undefined, code);
-        });
-        return;
-      }
-
-      if (channel.url.includes('.m3u8')) {
-        this.streamHls(channel.url, videoEl, undefined, code);
-      } else if (fullscreen && window.XuperAVPlay && window.XuperAVPlay.playStream) {
-        this.playLiveStream(channel.url, null, videoEl);
-      } else if (window.XuperAVPlay && window.XuperAVPlay.playPreview) {
-        // A direct link has no headers of its own: do not reuse the last portal channel's
-        window.__xuperCurrentStreamMeta = null;
-        this.usingAvPreview = true;
-        window.XuperAVPlay.playPreview(channel.url, videoEl);
-      } else {
-        videoEl.src = channel.url;
-        videoEl.play().catch(() => {});
-      }
+    // OsmTV plays only explicit stream URLs supplied by the imported playlist.
+    if (!channel.url || !/^https?:\/\//i.test(channel.url)) {
+      this.lastHlsError = 'El canal no contiene un enlace HTTP/HTTPS válido.';
+      this.failChannel(code, 'missing stream URL');
       return;
     }
 
-    // Portal channel -> resolve with MagisClient
-    if (window.MagisClient && typeof window.MagisClient.resolveLive === 'function') {
-      window.MagisClient.resolveLive(code, (err: any, streamMeta: any) => {
-        if (err || !streamMeta || !streamMeta.url) {
-          console.error('[PlayerService] Failed to resolve channel:', err);
-          this.lastHlsError = `portal ${(err && (err.portalCode || err.message)) || 'sin enlace'}`.slice(0, 80);
-          if (!(err && /aaa10002/i.test(err.portalCode || err.message || ''))) {
-            // The portal refuses this channel for the viewer's region or provider: say so, not "no signal"
-            this.failChannel(code, 'resolve', isRegionBlocked(err) ? 'region' : undefined);
-            return;
-          }
-          if (err && /aaa10002/i.test(err.portalCode || err.message || '')) {
-            try { localStorage.removeItem('xuper_magis_session_v1'); } catch (e) {}
-            setTimeout(() => {
-              if (this.activeChannelCode === code) {
-                window.MagisClient?.resolveLive(code, (rErr: any, rMeta: any) => {
-                  if (!rErr && rMeta && rMeta.url && this.activeChannelCode === code) {
-                    window.__xuperCurrentStreamMeta = rMeta;
-                    if (rMeta.url.includes('.m3u8')) {
-                      this.streamHls(rMeta.url, videoEl, rMeta, code);
-                    } else if (fullscreen && window.XuperAVPlay && window.XuperAVPlay.playStream) {
-                      this.playLiveStream(rMeta.url, rMeta.headers, videoEl);
-                    } else if (window.XuperAVPlay && window.XuperAVPlay.playPreview) {
-                      this.usingAvPreview = true;
-                      window.XuperAVPlay.playPreview(rMeta.url, videoEl);
-                    } else {
-                      this.streamHls(rMeta.url, videoEl, rMeta, code);
-                    }
-                  }
-                });
-              }
-            }, 600);
-          }
-          return;
-        }
-
-        if (this.activeChannelCode !== code) {
-          return; // user already switched away
-        }
-
-        console.log('[PlayerService] Stream resolved:', streamMeta.name, streamMeta.url);
-        window.__xuperCurrentStreamMeta = streamMeta;
-
-        // Use HLS.js for .m3u8 streams on Tizen (handles custom chunk auth headers)
-        if (streamMeta.url.includes('.m3u8')) {
-          this.streamHls(streamMeta.url, videoEl, streamMeta, code);
-        } else if (fullscreen && window.XuperAVPlay && window.XuperAVPlay.playStream) {
-          this.playLiveStream(streamMeta.url, streamMeta.headers, videoEl);
-        } else if (window.XuperAVPlay && window.XuperAVPlay.playPreview) {
-          this.usingAvPreview = true;
-          window.XuperAVPlay.playPreview(streamMeta.url, videoEl);
-        } else {
-          this.streamHls(streamMeta.url, videoEl, streamMeta, code);
-        }
-      });
+    window.__xuperCurrentStreamMeta = null;
+    if (/\.m3u8(?:$|[?#])/i.test(channel.url)) {
+      this.streamHls(channel.url, videoEl, undefined, code);
+    } else if (fullscreen && window.XuperAVPlay && window.XuperAVPlay.playStream) {
+      this.playLiveStream(channel.url, null, videoEl);
+    } else if (window.XuperAVPlay && window.XuperAVPlay.playPreview) {
+      this.usingAvPreview = true;
+      window.XuperAVPlay.playPreview(channel.url, videoEl);
+    } else {
+      videoEl.src = channel.url;
+      videoEl.play().catch(() => {});
     }
   }
 
@@ -709,43 +611,6 @@ class PlayerService {
           });
         });
 
-        let selfHealingAuth = false;
-        /** Last 401/403 token refresh: within a minute of it, another 401/403 is a real error (geo or ISP block) */
-        let lastAuthRefreshAt = 0;
-
-        const onHlsError = (event: any, data: any) => {
-          console.error('[HLS error]', data.type, data.details, data.fatal);
-          const httpCode = data.response && data.response.code ? Number(data.response.code) : 0;
-          const status = httpCode ? ` ${httpCode}` : '';
-
-          // Self-healing token refresh on HTTP 401/403 during live playback
-          if ((httpCode === 401 || httpCode === 403) && code && !selfHealingAuth && Date.now() - lastAuthRefreshAt > 60000 &&
-            window.MagisClient && typeof window.MagisClient.resolveLive === 'function') {
-            selfHealingAuth = true;
-            lastAuthRefreshAt = Date.now();
-            console.log('[PlayerService] Live HTTP ' + httpCode + ' detected, refreshing SLB token...');
-            window.MagisClient.resolveLive(code, (rErr: any, newMeta: any) => {
-              selfHealingAuth = false;
-              if (window.__xuperPreviewHls !== hls || this.activeChannelCode !== code) return;
-              if (!rErr && newMeta && newMeta.url) {
-                window.__xuperCurrentStreamMeta = newMeta;
-                segCache.clear();
-                let nextEffective = newMeta.url;
-                if (isBrowserEnv && newMeta.url.startsWith('http') && !newMeta.url.includes('/stream-proxy')) {
-                  const auth = newMeta?.headers?.['Content-Auth'] || '';
-                  const license = newMeta?.headers?.['Content-License'] || '';
-                  nextEffective = `/stream-proxy?url=${encodeURIComponent(newMeta.url)}&auth=${encodeURIComponent(auth)}&license=${encodeURIComponent(license)}`;
-                }
-                currentSource = nextEffective;
-                hls.loadSource(nextEffective);
-                hls.startLoad();
-              } else {
-                // No new token: handle the original error as usual (backups, retries, the error on screen)
-                onHlsError(event, data);
-              }
-            }, { fresh: true });
-            return;
-          }
           // What the server sent instead of a playlist (an ISP block page, a portal error): links removed
           let body = '';
           if (/Parsing|Load/i.test(String(data.details || ''))) {
