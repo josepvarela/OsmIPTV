@@ -85,7 +85,6 @@ export default async function handler(req: any, res: any) {
 
   const auth = requestUrl.searchParams.get('auth') || '';
   const license = requestUrl.searchParams.get('license') || '';
-  const credentialHost = (await validateTarget(rawTarget)).hostname.toLowerCase();
   if (auth.length > 4096 || license.length > 4096) return sendError(res, 400, 'Invalid stream credentials');
 
   const controller = new AbortController();
@@ -97,6 +96,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     let target = await validateTarget(rawTarget);
+    const credentialHost = target.hostname.toLowerCase();
     let upstream: Response | undefined;
 
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
@@ -149,7 +149,11 @@ export default async function handler(req: any, res: any) {
       const rewritten = new TextDecoder().decode(bytes).split(/\r?\n/).map(line => {
         const proxy = (uri: string) => {
           const next = new URL(uri, target).toString();
-          const q = new URLSearchParams(params);
+          const q = new URLSearchParams();
+          if (new URL(next).hostname.toLowerCase() === credentialHost) {
+            if (auth) q.set('auth', auth);
+            if (license) q.set('license', license);
+          }
           q.set('url', next);
           return '/api/stream-proxy?' + q.toString();
         };
