@@ -660,7 +660,7 @@ class PlayerService {
                 if (isBrowserEnv && nextUrl.startsWith('http') && !nextUrl.includes('/stream-proxy')) {
                   const auth = streamMeta?.headers?.['Content-Auth'] || '';
                   const license = streamMeta?.headers?.['Content-License'] || '';
-                  nextEffective = `/stream-proxy?url=${encodeURIComponent(nextUrl)}&auth=${encodeURIComponent(auth)}&license=${encodeURIComponent(license)}`;
+                  nextEffective = `/api/stream-proxy?url=${encodeURIComponent(nextUrl)}&auth=${encodeURIComponent(auth)}&license=${encodeURIComponent(license)}`;
                 }
                 currentSource = nextEffective;
                 refreshRetries = [];
