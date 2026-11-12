@@ -52,14 +52,10 @@ interface Cell {
 }
 
 const SECTIONS = [
-  { id: 'account', label: 'Mi perfil', icon: '<circle cx="16" cy="10" r="5"/><path d="M6 27c.7-6 4.3-9 10-9s9.3 3 10 9"/>' },
   { id: 'playback', label: 'Configuración global', icon: '<rect x="4" y="6" width="24" height="20" rx="3"/><path d="M13 11l8 5-8 5z"/>' },
   { id: 'tabs', label: 'Pestañas', icon: '<rect x="4" y="8" width="24" height="18" rx="2"/><path d="M4 13h24M12 8v5M20 8v5"/>' },
   { id: 'parental', label: 'Bloqueo', icon: '<rect x="7" y="14" width="18" height="14" rx="2"/><path d="M11 14V10a5 5 0 0 1 10 0v4"/><path d="M16 19v4"/>' },
-  { id: 'iptv', label: 'TV abierta', icon: '<rect x="4" y="9" width="24" height="16" rx="2"/><path d="M11 4l5 5 5-5"/><path d="M12 29h8"/>' },
-  { id: 'diag', label: 'Diagnóstico', icon: '<path d="M3 13a19 19 0 0 1 26 0"/><path d="M8 18a12 12 0 0 1 16 0"/><path d="M13 23a6 6 0 0 1 6 0"/><circle cx="16" cy="27.5" r="1.2"/>' },
-  { id: 'donate', label: 'Apoyo y Donaciones', icon: '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' },
-  { id: 'about', label: 'Sobre nosotros', icon: '<circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10h.1"/>' }
+  { id: 'iptv', label: 'Listas M3U/M3U8', icon: '<rect x="4" y="9" width="24" height="16" rx="2"/><path d="M11 4l5 5 5-5"/><path d="M12 29h8"/>' }
 ];
 
 
@@ -116,7 +112,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenVod,
   onRequestPin
 }) => {
-  const [section, setSection] = useState<number>(initialSection);
+  const [section, setSection] = useState<number>(Math.max(0, Math.min(initialSection, SECTIONS.length - 1)));
   const [area, setArea] = useState<'menu' | 'panel'>('menu');
   const [focus, setFocus] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [listTab, setListTab] = useState<'history' | 'favs'>('history');
