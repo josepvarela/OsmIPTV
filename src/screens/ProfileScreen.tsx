@@ -149,6 +149,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [customPlaylistStatus, setCustomPlaylistStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [customPlaylistBusy, setCustomPlaylistBusy] = useState(false);
   const playlistFileRef = useRef<HTMLInputElement>(null);
+  const playlistNameRef = useRef<HTMLInputElement>(null);
+  const playlistUrlRef = useRef<HTMLInputElement>(null);
 
   const addPlaylistFromUrl = async () => {
     if (customPlaylistBusy) return;
@@ -477,6 +479,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       }
     } else if (id === 'iptv') {
       r.push([
+        { id: 'iptv-name-input', onActivate: () => playlistNameRef.current && playlistNameRef.current.focus() },
+        { id: 'iptv-url-input', onActivate: () => playlistUrlRef.current && playlistUrlRef.current.focus() },
         { id: 'iptv-add-url', onActivate: addPlaylistFromUrl },
         { id: 'iptv-import-file', onActivate: () => playlistFileRef.current && playlistFileRef.current.click() }
       ]);
@@ -781,13 +785,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             directamente, sin consultar el API del portal. Activa o desactiva cada lista; las señales dependen de sus servidores.
           </p>
           <div className="pf-iptv-import" style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr auto auto', gap: 10, alignItems: 'end', marginBottom: 18 }}>
-            <label style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
+            <label className={isF('iptv-name-input') ? 'is-focused' : ''} onClick={tap('iptv-name-input')} style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
               Nombre de la lista
-              <input value={customPlaylistName} onChange={e => setCustomPlaylistName(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="Mi lista" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
+              <input ref={playlistNameRef} value={customPlaylistName} onChange={e => setCustomPlaylistName(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="Mi lista" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
             </label>
-            <label style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
+            <label className={isF('iptv-url-input') ? 'is-focused' : ''} onClick={tap('iptv-url-input')} style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
               URL M3U/M3U8
-              <input value={customPlaylistUrl} onChange={e => setCustomPlaylistUrl(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="https://servidor/lista.m3u" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
+              <input ref={playlistUrlRef} value={customPlaylistUrl} onChange={e => setCustomPlaylistUrl(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="https://servidor/lista.m3u" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
             </label>
             <div className={`pf-btn ${isF('iptv-add-url') ? 'is-focused' : ''}`} onClick={tap('iptv-add-url')}>{customPlaylistBusy ? 'Importando…' : 'Añadir URL'}</div>
             <div className={`pf-btn ${isF('iptv-import-file') ? 'is-focused' : ''}`} onClick={tap('iptv-import-file')}>Cargar archivo</div>
