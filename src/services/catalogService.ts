@@ -288,49 +288,13 @@ class CatalogService {
   }> {
     if (this.cache) return this.cache;
 
-    // 0. Instant startup (Hydra 6.8.1 versioned cache strategy):
-    // If any valid saved catalog exists, show it immediately (< 50ms) instead of blocking
-    // the user on the loading screen for 6 seconds. Stale data is refreshed in the background.
-    const saved = await readLiveCatalog();
-    if (saved && Array.isArray(saved.items) && saved.items.length >= 100) {
-      if (Date.now() - saved.at >= LIVE_REFRESH_AFTER_MS) {
-        setTimeout(() => this.refreshLiveInBackground(), 3000);
-      }
-      return this.categorize(saved.items.map((it: any, idx: number) => normalizeItem(it, idx)));
+    // OsmTV is a standalone IPTV player: only bundled local demo data is read here.
+    // Live channels come exclusively from the user's imported/enabled M3U playlists.
+    if (typeof window !== 'undefined' && window.XUPERTV_CATALOG &&
+        Array.isArray(window.XUPERTV_CATALOG.items) && window.XUPERTV_CATALOG.items.length > 0) {
+      const localItems = window.XUPERTV_CATALOG.items.map((it: any, idx: number) => normalizeItem(it, idx));
+      return this.categorize(localItems);
     }
-
-    const fresh = await Promise.race([
-      fetchLiveCatalog().catch(() => null),
-      new Promise<null>(resolve => setTimeout(() => resolve(null), 3000))
-    ]);
-    const live = fresh && fresh.length ? fresh : (saved ? saved.items : []);
-    if (live.length) return this.categorize(live.map((it: any, idx: number) => normalizeItem(it, idx)));
-
-    // 1. Check window.XUPERTV_PORTAL (rich bundled portal catalog with 610 items)
-    if (typeof window !== 'undefined' && window.XUPERTV_PORTAL && Array.isArray(window.XUPERTV_PORTAL.items) && window.XUPERTV_PORTAL.items.length > 0) {
-      const all = window.XUPERTV_PORTAL.items.map((it: any, idx: number) => normalizeItem(it, idx));
-      return this.categorize(all);
-    }
-
-    // 2. Check window.XUPERTV_CATALOG
-    if (typeof window !== 'undefined' && window.XUPERTV_CATALOG && Array.isArray(window.XUPERTV_CATALOG.items) && window.XUPERTV_CATALOG.items.length > 0) {
-      const all = window.XUPERTV_CATALOG.items.map((it: any, idx: number) => normalizeItem(it, idx));
-      return this.categorize(all);
-    }
-
-    // 3. Check localStorage cache
-    try {
-      const cached = localStorage.getItem('xuper_portal_cache_v2');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
-          const all = parsed.items.map((it: any, idx: number) => normalizeItem(it, idx));
-          return this.categorize(all);
-        }
-      }
-    } catch (e) {}
-
-    // 4. Fallback demo data
     return this.getDemoCatalog();
   }
 
