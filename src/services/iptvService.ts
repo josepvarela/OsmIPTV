@@ -1,6 +1,6 @@
 import { kvGet, kvSet } from '../lib/kvStore';
-import { isAdultLabel } from '../lib/catalogOrganizer';
 import { LiveChannel } from '../types/channel';
+import { parseM3u } from '../lib/m3uParser';
 
 /** Built-in free lists plus user-managed M3U/M3U8 playlists. */
 export interface IptvList {
@@ -31,69 +31,7 @@ const CUSTOM_KEY = 'xuper_iptv_custom_lists_v1';
 const CACHE_PREFIX = 'xuper_iptv_list_v1_';
 const FRESH_MS = 12 * 60 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 20000;
-const MAX_PLAYLIST_CHARS = 4 * 1024 * 1024;
-const MAX_CHANNELS = 5000;
-
-const GROUP_LABELS: Record<string, string> = {
-  general: 'General', news: 'Noticias', music: 'Música', religious: 'Religioso', entertainment: 'Entretenimiento',
-  movies: 'Cine', series: 'Series', sports: 'Deportes', kids: 'Infantil', animation: 'Animación',
-  legislative: 'Legislativo', education: 'Educación', culture: 'Cultura', documentary: 'Documentales',
-  lifestyle: 'Estilo de vida', outdoor: 'Aire libre', comedy: 'Comedia', travel: 'Viajes', family: 'Familia',
-  classic: 'Clásicos', business: 'Negocios', science: 'Ciencia', cooking: 'Cocina', auto: 'Motor',
-  weather: 'Clima', shop: 'Compras', relax: 'Relax', public: 'Pública'
-};
-
 interface SavedList { at: number; channels: LiveChannel[]; }
-
-/** Parse standard extended M3U. Adult-labelled entries and non-HTTP(S) links are excluded. */
-export function parseM3u(text: string): LiveChannel[] {
-  if (typeof text !== 'string' || text.length > MAX_PLAYLIST_CHARS) throw new Error('La lista supera el tamaño máximo de 4 MB.');
-  const source = text.replace(/^\uFEFF/, '');
-  if (!/^\s*#EXTM3U\b/i.test(source)) throw new Error('El archivo no parece una lista M3U válida (#EXTM3U).');
-  const lines = source.split(/\r?\n/);
-  const out: LiveChannel[] = [];
-  const seen: Record<string, boolean> = {};
-  const attrRe = /([\w-]+)="([^"]*)"/g;
-  let info: { name: string; logo: string; group: string; tvgId: string } | null = null;
-  for (let i = 0; i < lines.length && out.length < MAX_CHANNELS; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    if (line.indexOf('#EXTINF') === 0) {
-      const attrs: Record<string, string> = {};
-      attrRe.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = attrRe.exec(line))) attrs[m[1].toLowerCase()] = m[2];
-      let name = '';
-      let quoted = false;
-      for (let j = 0; j < line.length; j++) {
-        const ch = line.charAt(j);
-        if (ch === '"') quoted = !quoted;
-        else if (ch === ',' && !quoted) { name = line.slice(j + 1).trim(); break; }
-      }
-      info = { name: name || attrs['tvg-name'] || '', logo: attrs['tvg-logo'] || '', group: attrs['group-title'] || '', tvgId: attrs['tvg-id'] || '' };
-      continue;
-    }
-    if (line.charAt(0) === '#') continue;
-    const url = line;
-    const meta = info;
-    info = null;
-    if (!/^https?:\/\//i.test(url) || seen[url]) continue;
-    if (meta && (isAdultLabel(meta.group) || isAdultLabel(meta.name))) continue;
-    seen[url] = true;
-    const rawName = (meta && meta.name) || 'Canal';
-    const geo = /\[geo-blocked\]/i.test(rawName);
-    const name = rawName.replace(/\s*\(\d{3,4}[pi]\)/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim() || 'Canal';
-    const groups = ((meta && meta.group) || '').split(';').map(g => GROUP_LABELS[g.trim().toLowerCase()] || g.trim()).filter(Boolean);
-    const id = `${IPTV_CATEGORY_PREFIX}${(meta && meta.tvgId) || url}`;
-    out.push({
-      id, code: id, name, url, logo: (meta && meta.logo) || '',
-      now: [groups.join(' · ') || 'Lista personal', geo ? 'Puede estar bloqueado en tu región' : ''].filter(Boolean).join(' · '),
-      next: 'Programación en directo', time: 'EN VIVO'
-    });
-  }
-  if (!out.length) throw new Error('No se encontraron canales con enlaces HTTP/HTTPS en la lista.');
-  return out;
-}
 
 function download(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
