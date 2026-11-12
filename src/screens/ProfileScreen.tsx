@@ -144,6 +144,61 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   // "Quitar títulos": while on, OK on a title removes it from the list shown
   const [editMode, setEditMode] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const [customPlaylistName, setCustomPlaylistName] = useState('');
+  const [customPlaylistUrl, setCustomPlaylistUrl] = useState('');
+  const [customPlaylistStatus, setCustomPlaylistStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const [customPlaylistBusy, setCustomPlaylistBusy] = useState(false);
+  const playlistFileRef = useRef<HTMLInputElement>(null);
+  const playlistNameRef = useRef<HTMLInputElement>(null);
+  const playlistUrlRef = useRef<HTMLInputElement>(null);
+
+  const addPlaylistFromUrl = async () => {
+    if (customPlaylistBusy) return;
+    setCustomPlaylistBusy(true);
+    setCustomPlaylistStatus(null);
+    try {
+      const list = await iptvService.addFromUrl(customPlaylistName, customPlaylistUrl);
+      setCustomPlaylistName('');
+      setCustomPlaylistUrl('');
+      setCustomPlaylistStatus({ text: `Lista «${list.name}» añadida con éxito.` });
+    } catch (error) {
+      setCustomPlaylistStatus({ text: error instanceof Error ? error.message : 'No se pudo importar la lista.', error: true });
+    } finally {
+      setCustomPlaylistBusy(false);
+    }
+  };
+
+  const importPlaylistFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!/\.m3u8?$/i.test(file.name)) {
+      setCustomPlaylistStatus({ text: 'Selecciona un archivo .m3u o .m3u8.', error: true });
+      event.target.value = '';
+      return;
+    }
+    setCustomPlaylistBusy(true);
+    setCustomPlaylistStatus(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const fallbackName = file.name.replace(/\.m3u8?$/i, '');
+        const list = await iptvService.importText(customPlaylistName || fallbackName, String(reader.result || ''));
+        setCustomPlaylistName('');
+        setCustomPlaylistStatus({ text: `Lista «${list.name}» importada desde el archivo.` });
+      } catch (error) {
+        setCustomPlaylistStatus({ text: error instanceof Error ? error.message : 'No se pudo importar el archivo.', error: true });
+      } finally {
+        setCustomPlaylistBusy(false);
+        event.target.value = '';
+      }
+    };
+    reader.onerror = () => {
+      setCustomPlaylistStatus({ text: 'No se pudo leer el archivo seleccionado.', error: true });
+      setCustomPlaylistBusy(false);
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  };
 
   const rerender = () => setTick(t => t + 1);
 
@@ -423,10 +478,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         }]);
       }
     } else if (id === 'iptv') {
-      // A grid of IPTV_COLUMNS cards per row: ◄ ► move along a row, ▲ ▼ between rows
-      for (let i = 0; i < IPTV_LISTS.length; i += IPTV_COLUMNS) {
-        r.push(IPTV_LISTS.slice(i, i + IPTV_COLUMNS).map(l => ({ id: `iptv-${l.id}`, onActivate: () => iptvService.setEnabled(l.id, !iptvService.isEnabled(l.id)) })));
+      r.push([
+        { id: 'iptv-name-input', onActivate: () => playlistNameRef.current && playlistNameRef.current.focus() },
+        { id: 'iptv-url-input', onActivate: () => playlistUrlRef.current && playlistUrlRef.current.focus() },
+        { id: 'iptv-add-url', onActivate: addPlaylistFromUrl },
+        { id: 'iptv-import-file', onActivate: () => playlistFileRef.current && playlistFileRef.current.click() }
+      ]);
+      const allLists = iptvService.lists();
+      for (let i = 0; i < allLists.length; i += IPTV_COLUMNS) {
+        r.push(allLists.slice(i, i + IPTV_COLUMNS).map(l => ({
+          id: `iptv-${l.id}`,
+          onActivate: () => iptvService.setEnabled(l.id, !iptvService.isEnabled(l.id))
+        })));
       }
+      iptvService.customLists().forEach(l => {
+        r.push([{ id: `iptv-remove-${l.id}`, onActivate: () => {
+          iptvService.removeCustomList(l.id);
+          setCustomPlaylistStatus({ text: `Lista «${l.name}» eliminada.` });
+        } }]);
+      });
     } else if (id === 'diag') {
       r.push([{ id: 'run', onActivate: runAll }, { id: 'report', onActivate: sendReport }]);
     } else if (id === 'about') {
@@ -709,18 +779,32 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     if (id === 'iptv') {
       return (
         <div className="pf-parental">
-          <h2 className="pf-title">TV abierta (listas gratuitas)</h2>
+          <h2 className="pf-title">TV abierta y listas personales</h2>
           <p className="pf-note">
-            Canales públicos y gratuitos recopilados por iptv-org. Cada lista activada aparece como una categoría al final de
-            TV en vivo y se descarga la primera vez que la abres. Algunas señales pueden caerse o estar bloqueadas en tu región.
+            Importa listas M3U/M3U8 desde un archivo o una URL. Los canales importados se guardan en este televisor y se reproducen
+            directamente, sin consultar el API del portal. Activa o desactiva cada lista; las señales dependen de sus servidores.
           </p>
+          <div className="pf-iptv-import" style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr auto auto', gap: 10, alignItems: 'end', marginBottom: 18 }}>
+            <label className={isF('iptv-name-input') ? 'is-focused' : ''} onClick={tap('iptv-name-input')} style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
+              Nombre de la lista
+              <input ref={playlistNameRef} value={customPlaylistName} onChange={e => setCustomPlaylistName(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="Mi lista" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
+            </label>
+            <label className={isF('iptv-url-input') ? 'is-focused' : ''} onClick={tap('iptv-url-input')} style={{ display: 'grid', gap: 6, color: 'var(--text-secondary, #aaa)', fontSize: 13 }}>
+              URL M3U/M3U8
+              <input ref={playlistUrlRef} value={customPlaylistUrl} onChange={e => setCustomPlaylistUrl(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder="https://servidor/lista.m3u" style={{ minWidth: 0, padding: '11px 12px', borderRadius: 8, border: '1px solid #555', background: '#171717', color: '#fff', fontSize: 15 }} />
+            </label>
+            <div className={`pf-btn ${isF('iptv-add-url') ? 'is-focused' : ''}`} onClick={tap('iptv-add-url')}>{customPlaylistBusy ? 'Importando…' : 'Añadir URL'}</div>
+            <div className={`pf-btn ${isF('iptv-import-file') ? 'is-focused' : ''}`} onClick={tap('iptv-import-file')}>Cargar archivo</div>
+            <input ref={playlistFileRef} type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain" onChange={importPlaylistFile} style={{ display: 'none' }} />
+          </div>
+          {customPlaylistStatus && <div className={`pf-toast ${customPlaylistStatus.error ? 'is-error' : ''}`} style={{ marginBottom: 14 }}>{customPlaylistStatus.text}</div>}
           <div className="pf-iptv-grid" style={{ gridTemplateColumns: `repeat(${IPTV_COLUMNS}, 1fr)` }}>
-            {IPTV_LISTS.map(l => {
+            {iptvService.lists().map(l => {
               const on = iptvService.isEnabled(l.id);
               return (
                 <div key={l.id} className={`pf-iptv-card ${on ? 'is-on' : ''} ${isF(`iptv-${l.id}`) ? 'is-focused' : ''}`} onClick={tap(`iptv-${l.id}`)}>
                   <div className="pf-iptv-card-top">
-                    <div className="pf-iptv-card-name">{l.name}</div>
+                    <div className="pf-iptv-card-name">{l.name}{l.custom ? ' · Personal' : ''}</div>
                     <div className={`pf-switch ${on ? 'on' : 'off'}`}>
                       <span className="pf-switch-knob" />
                     </div>
@@ -729,6 +813,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               );
             })}
           </div>
+          {iptvService.customLists().length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <h3 className="pf-subtitle">Eliminar listas personales</h3>
+              <div className="pf-btn-row" style={{ flexWrap: 'wrap' }}>
+                {iptvService.customLists().map(l => (
+                  <div key={l.id} className={`pf-btn pf-btn-danger ${isF(`iptv-remove-${l.id}`) ? 'is-focused' : ''}`} onClick={tap(`iptv-remove-${l.id}`)}>Eliminar {l.name}</div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       );
     }
