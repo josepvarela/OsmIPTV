@@ -14,6 +14,16 @@ async function readBody(req: any): Promise<Buffer> {
 }
 
 export default async function handler(req: any, res: any) {
+  const originHeader = req.headers.origin;
+  if (originHeader) {
+    try {
+      if (new URL(originHeader).host !== req.headers.host) {
+        return res.status(403).send('Cross-origin requests are not allowed');
+      }
+    } catch {
+      return res.status(403).send('Invalid origin');
+    }
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).send('Method not allowed');
