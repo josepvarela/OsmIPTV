@@ -6,7 +6,7 @@ import { tvCompatPlugin } from './vite-tv-compat';
 
 // Vercel API routes provide the production proxies. Use `vercel dev` locally
 // when testing /api/*; Vite's dev server must not expose a generic URL proxy.
-const appVersion = process.env.XUPER_APP_VERSION ||
+const appVersion = process.env.OSMTV_APP_VERSION ||
   (fs.readFileSync(path.resolve(__dirname, 'public/config.xml'), 'utf8').match(/<widget[^>]*\\sversion="([^"]+)"/) || [])[1] || 'dev';
 
 export default defineConfig({
