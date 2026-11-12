@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseM3u } from '../src/services/iptvService.ts';
+import { parseM3u } from '../src/lib/m3uParser.ts';
 
 test('parses M3U metadata and direct HLS channel URLs', () => {
   const channels = parseM3u([
