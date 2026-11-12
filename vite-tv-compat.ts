@@ -67,7 +67,7 @@ export function addCssFallbacks(css: string): string {
 }
 
 /**
- * Moves the external scripts out of <head>: public/js/boot.js, at the end of <body>, loads them one after another
+ * Moves the external scripts out of <head>: public/js/osmtv-loader.js, at the end of <body>, loads them one after another
  * (or the newer code of a downloaded update, see that file), so the splash screen shows at once instead of a black
  * screen while ~1.3 MB of scripts (portal data, hls, crypto) are parsed. Each script advances the splash bar up to
  * 30% (the app fills the rest, see src/lib/splash.ts). The package's script and style lists and its version are
@@ -86,13 +86,13 @@ export function deferHeavyScripts(html: string, appVersion: string): string {
     styles.push(local(href));
     return tag;
   });
-  const lists = `window.__XUPER_SCRIPTS=${JSON.stringify(srcs)};window.__XUPER_STYLES=${JSON.stringify(styles)};window.__XUPER_PACKAGED=${JSON.stringify(appVersion)};`;
-  return html.replace('</body>', `<script>${lists}</script>\n<script src="js/boot.js"></script>\n</body>`);
+  const lists = `window.__OSMTV_SCRIPTS=${JSON.stringify(srcs)};window.__OSMTV_STYLES=${JSON.stringify(styles)};window.__OSMTV_PACKAGED=${JSON.stringify(appVersion)};`;
+  return html.replace('</body>', `<script>${lists}</script>\n<script src="js/osmtv-loader.js"></script>\n</body>`);
 }
 
 export function tvCompatPlugin(appVersion = 'dev'): Plugin {
   return {
-    name: 'xuper-tv-compat',
+    name: 'osmtv-tv-compat',
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('.css')) return null;
