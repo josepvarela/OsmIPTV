@@ -69,7 +69,7 @@ const IPTV_COLUMNS = 3;
 
 /** Telegram places, as QR codes: the TV cannot open links. Channel and group are invitations with approval */
 const TELEGRAM_LINKS = [
-  { name: 'Soporte', desc: 'Ayuda y reportes', url: 'https://t.me/TizenXuperSupportBot?start=soporte' },
+  { name: 'Soporte', desc: 'Ayuda y reportes', url: 'https://t.me/OsmTVSupportBot?start=soporte' },
   { name: 'Canal', desc: 'Novedades y versiones', url: 'https://t.me/+u72Cmxw-HDY0NGMx' },
   { name: 'Comunidad', desc: 'Habla con otros usuarios', url: 'https://t.me/+jbQgGArewEozMzZh' },
   { name: 'Beta Testers', desc: 'Pruebas por modelo de TV', url: 'https://t.me/+CTPQE5XuzFA3MDkx' }
@@ -878,7 +878,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <div className="pf-diag">
           <h2 className="pf-title">Diagnóstico de red</h2>
           <p className="pf-note">
-            Comprueba si el televisor llega a los servidores de TizenXuper TV y mide tu internet, todo con un solo botón. Si un canal o una película no se ve,
+            Comprueba si el televisor llega a los servidores de OsmTV y mide tu internet, todo con un solo botón. Si un canal o una película no se ve,
             envíanos un reporte justo después: incluye el modelo de la TV, la red, la velocidad y los últimos errores de reproducción.
           </p>
           <div className="pf-diag-actions">
@@ -935,9 +935,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <div className="pf-donate-badge">PayPal Oficial</div>
             </div>
             <div className="pf-donate-info">
-              <h3 className="pf-donate-heading">Apoya el desarrollo de TizenXuper TV</h3>
+              <h3 className="pf-donate-heading">Apoya el desarrollo de OsmTV</h3>
               <p className="pf-donate-text">
-                TizenXuper TV es un proyecto comunitario optimizado para televisores Samsung Tizen.
+                OsmTV es un proyecto comunitario optimizado para televisores Samsung Tizen.
                 Tu aporte voluntario nos permite costear la infraestructura de servidores, mantener las listas y guías actualizadas, y seguir desarrollando mejoras y nuevas funciones.
               </p>
               <div className="pf-donate-steps">
@@ -954,7 +954,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   <span>Ingresa de forma segura a PayPal para realizar tu contribución voluntaria.</span>
                 </div>
               </div>
-              <p className="pf-donate-thanks">¡Muchas gracias por apoyar a la comunidad de TizenXuper TV!</p>
+              <p className="pf-donate-thanks">¡Muchas gracias por apoyar a la comunidad de OsmTV!</p>
             </div>
           </div>
         </div>
@@ -966,7 +966,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <h2 className="pf-title">Sobre nosotros</h2>
         <div className="pf-hr" />
         <p className="pf-about-body">
-          TizenXuper TV es una interfaz hecha para televisores Samsung: pensada para el control remoto, rápida, ordenada y
+          OsmTV es una interfaz hecha para televisores Samsung: pensada para el control remoto, rápida, ordenada y
           cómoda de usar. No producimos ni alojamos contenido: el catálogo y los canales vienen de servicios de terceros, y
           nos ocupamos de que se vean y se manejen bien.
         </p>
@@ -1000,7 +1000,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         {/* Version and updates as a bar at the bottom: the text at the left, the actions at the right */}
         <div className="pf-update-bar">
           <div className="pf-update-bar-text">
-            <div className="pf-update-bar-title">TizenXuper TV · v{accountService.deviceInfo().version}</div>
+            <div className="pf-update-bar-title">OsmTV · v{accountService.deviceInfo().version}</div>
             <div className="pf-update-bar-desc">
               {updateChecking
                 ? 'Buscando actualizaciones…'
