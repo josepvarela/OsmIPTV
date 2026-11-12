@@ -121,6 +121,7 @@ export default async function handler(req: any, res: any) {
       }
 
       if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+      await upstream.body?.cancel();
       const location = upstream.headers.get('location');
       if (!location || redirects === MAX_REDIRECTS) {
         return sendError(res, 502, 'Too many or invalid redirects');
@@ -143,9 +144,6 @@ export default async function handler(req: any, res: any) {
       if (declaredLength > MAX_PLAYLIST_BYTES) return sendError(res, 502, 'Playlist is too large');
       const bytes = await upstream.arrayBuffer();
       if (bytes.byteLength > MAX_PLAYLIST_BYTES) return sendError(res, 502, 'Playlist is too large');
-      const params = new URLSearchParams();
-      if (auth) params.set('auth', auth);
-      if (license) params.set('license', license);
       const rewritten = new TextDecoder().decode(bytes).split(/\r?\n/).map(line => {
         const proxy = (uri: string) => {
           const next = new URL(uri, target).toString();
