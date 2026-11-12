@@ -177,6 +177,10 @@ export const App: React.FC = () => {
     }, 5 * 60 * 1000);
   }, []);
 
+  const isPlaying = !!activeVodPlayer || isFullscreenLive;
+  const playingRef = useRef(isPlaying);
+  playingRef.current = isPlaying;
+
   useEffect(() => {
     resetScreensaverTimer();
     const onActivity = () => resetScreensaverTimer();
