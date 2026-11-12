@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>OsmTV</title>
   <style>
-    #xuper-splash { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    #osmtv-splash { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at center, #12151e 0%, #07080b 100%); transition: opacity 0.35s ease-out;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-    #xuper-splash.is-hiding { opacity: 0; pointer-events: none; }
+    #osmtv-splash.is-hiding { opacity: 0; pointer-events: none; }
     .xs-logo { width: 200px; height: 200px; object-fit: cover; border-radius: 44px; border: 2px solid rgba(56, 189, 248, 0.35); }
     .xs-title { margin-top: 24px; font-size: 48px; font-weight: 900; letter-spacing: 2px; }
     .xs-tizen { color: #38bdf8; } .xs-xuper { color: #ffffff; margin-left: 6px; } .xs-tv { color: #a855f7; margin-left: 8px; }
@@ -28,8 +28,8 @@
 </head>
 <body style="margin:0;padding:0;background:#080b11;color:#fff;overflow:hidden;width:100%;height:100%;user-select:none;-webkit-user-select:none;">
   <!-- Splash: plain HTML so it shows before any script loads; React removes it when the catalog is ready -->
-  <div id="xuper-splash">
-    <img class="xs-logo" src="assets/logo_3d.png" alt="">
+  <div id="osmtv-splash">
+    <img class="xs-logo" src="icon.png" alt="">
     <div class="xs-title"><span class="xs-xuper">Osm</span><span class="xs-tv">TV</span></div>
     <div class="xs-bar"><div class="xs-fill"></div></div>
     <div class="xs-status">Cargando aplicación…</div>
