@@ -1,32 +1,49 @@
 # OsmTV
 
-Aplicación React/TypeScript para Samsung Tizen TV.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/josepvarela/OsmTV/main/public/icon.png" alt="OsmTV" width="160">
+</p>
 
-## Desarrollo
+**Reproductor IPTV para Samsung Tizen TV y navegador.** Importa tus listas M3U/M3U8 y reproduce sus enlaces directamente, sin depender de un portal de canales.
 
-- Node.js 22
-- `npm ci`
-- `npm run build`
-- `npm test`
+## Funciones
 
-Para probar las funciones serverless de Vercel localmente, usa `vercel dev`. `vite dev` sirve únicamente la interfaz y no emula las funciones de `/api`.
+- Importar listas `.m3u` y `.m3u8` desde archivo local o URL.
+- Guardar listas y canales en el dispositivo.
+- Activar, desactivar y eliminar listas.
+- Reproducir enlaces HTTP, HTTPS y HLS mediante el reproductor integrado.
+- Compatible con navegación por control remoto Samsung.
 
-## Configuración de producción
+## Probar en local
 
-### Proxy de streams
+```bash
+npm ci
+npm run dev
+```
 
-Configura `STREAM_PROXY_ALLOWED_HOSTS` como una lista separada por comas de nombres de host exactos que tengas autorización para utilizar. No admite comodines. HTTPS es obligatorio por defecto. Para fuentes HTTP heredadas, `STREAM_PROXY_ALLOW_HTTP=1` habilita HTTP explícitamente; evita hacerlo en producción.
+Abre la URL local que muestra Vite. La importación desde archivo funciona sin servidor API. Las URL remotas deben permitir CORS.
 
-El proxy valida cada redirección, rechaza destinos privados/loopback/link-local, limita el tamaño de las listas HLS y solo reenvía credenciales de contenido a hosts incluidos en la allowlist. No es un proxy abierto.
+Para probar el proxy HLS de Vercel en local:
 
-### API de catálogo/portal
+```bash
+npx vercel dev
+```
 
-La función `/api/portalCore/*` solo reenvía a `PORTAL_API_ORIGIN`, que debe ser un origen HTTPS autorizado y configurado por el operador. Opcionalmente admite `PORTAL_API_TOKEN` como Bearer token. No simula un dispositivo Android ni añade cabeceras de otra aplicación.
+Configura `STREAM_PROXY_ALLOWED_HOSTS` con los dominios exactos de los servidores de streaming que tengas autorización para utilizar. El proxy es opcional para Tizen con enlaces directos, pero puede ser necesario en navegadores cuando el proveedor no habilita CORS.
 
-No configures un servicio de terceros sin autorización o sin documentación de integración. El cliente heredado del portal incluido en `public/js/magis-client.js` requiere una integración legítima del proveedor para sustituir su protocolo actual; las funciones serverless no hacen que las constantes incluidas en JavaScript sean secretas.
+## Revisar sin tocar producción
 
-## Notas
+Cada rama de Git puede generar una URL **Preview** independiente en Vercel. Usa esa URL para probar cambios; no es necesario promoverlos a Production.
 
-- El proxy de streams funciona en Vercel mediante `/api/stream-proxy`.
-- Para el desarrollo local con funciones, utiliza `vercel dev`.
-- Los hosts autorizados y tokens se configuran como variables de entorno de Vercel, nunca en el código fuente.
+## Compilar
+
+```bash
+npm test
+npm run build
+```
+
+El paquete Tizen se construye con la configuración de compatibilidad de Chromium 56.
+
+## Identidad
+
+OsmTV utiliza el icono incluido en `public/icon.png`. El nombre del paquete Tizen es `OsmTVapp.OsmTV`.
