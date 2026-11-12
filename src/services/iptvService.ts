@@ -198,10 +198,28 @@ class IptvService {
     try { parsed = new URL(String(url || '').trim()); } catch { throw new Error('Introduce una URL válida.'); }
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('Solo se permiten URLs HTTP o HTTPS.');
     const text = await download(parsed.href);
-    const list = await this.importText(name, text);
-    const custom = this.customLists().map(x => x.id === list.id ? { ...x, url: parsed.href } : x);
-    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch (e) {}
-    return { ...list, url: parsed.href };
+    try {
+      const list = await this.importText(name, text);
+      const custom = this.customLists().map(x => x.id === list.id ? { ...x, url: parsed.href } : x);
+      try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch (e) {}
+      return { ...list, url: parsed.href };
+    } catch (error) {
+      // A single HLS .m3u8 media manifest is also a valid one-channel source.
+      if (!/\\.m3u8?(?:$|[?#])/i.test(parsed.href) || !/#EXT-X-/i.test(text)) throw error;
+      const cleanName = String(name || '').trim().slice(0, 48) || decodeURIComponent(parsed.pathname.split('/').pop() || 'Canal HLS');
+      const id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const list: IptvList = { id, name: cleanName, url: parsed.href, custom: true };
+      const channel: LiveChannel = {
+        id: `${IPTV_CATEGORY_PREFIX}${id}`, code: `${IPTV_CATEGORY_PREFIX}${id}`,
+        name: cleanName, url: parsed.href, now: 'Lista personal', next: 'Programación en directo', time: 'EN VIVO'
+      };
+      try { localStorage.setItem(CUSTOM_KEY, JSON.stringify([...this.customLists(), list])); }
+      catch { throw new Error('No hay espacio disponible para guardar otra lista.'); }
+      this.memory[id] = [channel];
+      await kvSet(CACHE_PREFIX + id, { at: Date.now(), channels: [channel] } as SavedList);
+      this.setEnabled(id, true);
+      return list;
+    }
   }
 
   public removeCustomList(id: string): void {
