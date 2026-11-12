@@ -169,7 +169,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const importPlaylistFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    if (!/\\.m3u8?$/i.test(file.name)) {
+    if (!/\.m3u8?$/i.test(file.name)) {
       setCustomPlaylistStatus({ text: 'Selecciona un archivo .m3u o .m3u8.', error: true });
       event.target.value = '';
       return;
@@ -179,7 +179,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const fallbackName = file.name.replace(/\\.m3u8?$/i, '');
+        const fallbackName = file.name.replace(/\.m3u8?$/i, '');
         const list = await iptvService.importText(customPlaylistName || fallbackName, String(reader.result || ''));
         setCustomPlaylistName('');
         setCustomPlaylistStatus({ text: `Lista «${list.name}» importada desde el archivo.` });
