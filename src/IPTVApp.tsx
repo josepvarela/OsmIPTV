@@ -7,7 +7,7 @@ const FAVS = 'osmiptv.favorites.v1';
 function attr(line: string, key: string) { const m = line.match(new RegExp(key + '="([^"]*)"', 'i')); return m?.[1] || ''; }
 function parseM3U(source: string): Channel[] {
   const lines = source.replace(/^\uFEFF/, '').split(/\r?\n/); const out: Channel[] = []; let meta = '';
-  for ( (const line of lines) { const s = line.trim(); if (!s) continue; if (s.startsWith('#EXTINF')) { meta = s; continue; } if (s.startsWith('#')) continue;
+  for (const line of lines) { const s = line.trim(); if (!s) continue; if (s.startsWith('#EXTINF')) { meta = s; continue; } if (s.startsWith('#')) continue;
     if (/^https?:\/\//i.test(s) && meta) { const comma = meta.indexOf(','); const name = comma >= 0 ? meta.slice(comma + 1).trim() : attr(meta, 'tvg-name') || 'Canal'; out.push({ name: name || attr(meta, 'tvg-name') || 'Canal', url: s, group: attr(meta, 'group-title') || 'Sin categoría', logo: attr(meta, 'tvg-logo'), id: attr(meta, 'tvg-id') || s }); meta = ''; }
   } return out;
 }
