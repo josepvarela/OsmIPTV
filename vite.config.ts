@@ -1,18 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import fs from 'fs';
-import { tvCompatPlugin } from './vite-tv-compat';
-
-const appVersion = process.env.XUPER_APP_VERSION ||
-  (fs.readFileSync(path.resolve(__dirname, 'public/config.xml'), 'utf8').match(/<widget[^>]*\\sversion="([^"]+)"/) || [])[1] || 'dev';
 
 export default defineConfig({
-  define: {
-    __APP_VERSION__: JSON.stringify(appVersion),
-    __UPDATE_API__: JSON.stringify(process.env.XUPER_UPDATE_API || '')
-  },
-  plugins: [react(), tvCompatPlugin(appVersion)],
+  plugins: [react()],
   base: './',
   server: {
     port: 5174,
@@ -22,18 +12,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    target: 'chrome56',
-    cssTarget: 'chrome56',
+    target: 'es2020',
     cssCodeSplit: false,
-    rollupOptions: {
-      output: { format: 'iife' }
-    },
     assetsDir: 'assets',
     sourcemap: false
-  },
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src')
-    }
   }
 });
