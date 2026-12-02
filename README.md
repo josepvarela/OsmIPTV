@@ -5,6 +5,8 @@ Reproductor de listas IPTV (M3U / M3U8) para Samsung Tizen, Android TV y navegad
 ## Características
 
 - Barra lateral navegable con el mando: **Buscar, Home, TV en vivo, Películas, Series, Ajustes, Cargar lista y Donar**
+- **Home**: Seguir viendo, Top películas, Últimas películas añadidas y Últimas series añadidas
+- **TV en vivo, Películas y Series** organizadas en carpetas y subcarpetas (según `group-title`, separadas por `|`, `>`, `/` o ` - `)
 - Carga de listas `.m3u` / `.m3u8` por **URL, texto pegado, archivo o QR** (lee con la cámara un QR que contenga la URL de la lista)
 - Clasificación automática en TV en vivo, Películas y Series (por `group-title` o por la ruta `/movie/`, `/series/`); las series se agrupan por temporada y episodio (`S01E02`)
 - Varias listas guardadas (IndexedDB), con opción de actualizar o eliminar
