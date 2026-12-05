@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>OsmIPTV · Enviar lista</title>
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#080808;color:#fff;font:16px/1.4 system-ui,sans-serif;padding:20px;max-width:560px;margin:auto}
+img{width:72px;height:72px;border-radius:14px;display:block;margin:10px 0}h1{font-size:1.5em;margin-bottom:6px}h1 b{color:#e50914}
+p{opacity:.8;margin-bottom:16px;font-size:.92em}.tabs{display:flex;gap:8px;margin-bottom:14px}
+button,input,textarea{font:inherit;color:inherit;border:2px solid transparent;border-radius:10px;background:#2a2a2e;padding:12px;width:100%;margin-bottom:12px}
+.tabs button{margin:0;font-weight:600}.tabs .on,#go{background:#e50914;color:#fff;font-weight:700}
+#msg{min-height:1.4em;margin-top:8px}.err{color:#ff6b6b}.ok{color:#4ade80}small{opacity:.6;display:block;margin-top:18px}
+</style></head><body>
+<img src="icon.png" alt="">
+<h1>Osm<b>IPTV</b> · Enviar lista</h1>
+<p>Envía tu lista M3U/M3U8 a la TV. El contenido viaja cifrado y solo tu TV puede leerlo.</p>
+<div id="bad" class="err" hidden>Abre esta página escaneando el código QR que muestra OsmIPTV en tu TV (Cargar lista → Mostrar QR).</div>
+<div id="app">
+<div class="tabs"><button class="on" data-t="url">URL</button><button data-t="text">Contenido</button><button data-t="file">Archivo</button></div>
+<input id="name" placeholder="Nombre de la lista (opcional)" maxlength="80">
+<input id="url" placeholder="http://servidor/lista.m3u" inputmode="url" autocapitalize="off" autocorrect="off">
+<textarea id="text" rows="7" placeholder="Pega aquí el contenido de la lista (#EXTM3U …)" hidden></textarea>
+<input id="file" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl" hidden>
+<button id="go">Enviar a la TV</button><div id="msg"></div>
+</div>
+<small>Para enviar, la lista pasa cifrada de extremo a extremo (AES-GCM) por el relé público ntfy.sh. La clave va en el código QR y nunca se envía a ningún servidor.</small>
+<script>
+/*SENDCRYPTO*/
+const b64=u=>{let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},unb=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0)),te=s=>new TextEncoder().encode(s);
+async function seal(payload,key,label){const iv=crypto.getRandomValues(new Uint8Array(12)),k=await crypto.subtle.importKey('raw',key,{name:'AES-GCM'},false,['encrypt']),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te(label)},k,te(JSON.stringify(payload))));return{iv,ct}}
+async function packText(payload,key){const{iv,ct}=await seal(payload,key,'osmiptv1');return'osmiptv1.'+b64(iv)+'.'+b64(ct)}
+async function packFile(payload,key){const{iv,ct}=await seal(payload,key,'osmiptv3'),o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
+/*ENDSENDCRYPTO*/
+const RELAY='https://ntfy.sh/',$=s=>document.querySelector(s),m=/^#r=([\w-]{22})\.([\w-]{43})$/.exec(location.hash);
+if(!m||!crypto.subtle){$('#app').hidden=true;$('#bad').hidden=false}
+let tab='url';const say=(s,c)=>{$('#msg').className=c||'';$('#msg').textContent=s};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));$('#url').hidden=tab!='url';$('#text').hidden=tab!='text';$('#file').hidden=tab!='file'});
+$('#go').onclick=async()=>{try{
+ const key=unb(m[2]),topic=m[1],name=$('#name').value.trim();let p;
+ if(tab=='url'){const u=$('#url').value.trim();if(!/^https?:\/\/\S+$/i.test(u))return say('Escribe una URL que empiece con http:// o https://','err');p={v:1,type:'m3u',name,url:u}}
+ else{const tx=tab=='text'?$('#text').value:await($('#file').files[0]?.text()||'');if(!tx.includes('#EXTINF'))return say('No parece una lista M3U válida','err');p={v:1,type:'m3u-file',name:name||($('#file').files[0]?.name||'lista.m3u'),text:tx}}
+ say('Enviando…');const msg=await packText(p,key);let r;
+ if(msg.length<=3500)r=await fetch(RELAY+topic,{method:'POST',body:msg,cache:'no-store',referrerPolicy:'no-referrer'});
+ else{const f=await packFile(p,key);if(f.length>14e6)return say('La lista es demasiado grande para enviarla (máx. 14 MB). Envía su URL.','err');r=await fetch(RELAY+topic,{method:'PUT',headers:{Message:'osmiptv3',Filename:'l.bin'},body:f,cache:'no-store',referrerPolicy:'no-referrer'})}
+ r.ok?say('Enviado ✔ Mira tu TV.','ok'):say('El relé rechazó el envío ('+r.status+'). Inténtalo de nuevo.','err')
+}catch(e){say('No se pudo enviar. Revisa tu conexión.','err')}};
+</script></body></html>
